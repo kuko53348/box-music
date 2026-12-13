@@ -1,7 +1,7 @@
 // screens/globe.js — "Globo de radios": the world under the finger. The Flutter
 // app draws a 3D sphere; the web build uses the framework's own tile map, which
 // pans and zooms the same way, drops one pin per city and plays its stations.
-import { Container, Row, Column, Text, Icon, Maps, goTo, goBack } from 'flet-box';
+import { Container, Row, Column, Text, Icon, goTo, goBack } from 'flet-box';
 import { tokens } from '../database/themes.js';
 import { t } from '../core/i18n.js';
 import { leaveScreen } from '../core/navigation.js';
@@ -11,6 +11,7 @@ import { radio } from '../data/radio.js';
 import { library } from '../data/library.js';
 import { player } from '../data/player.js';
 import { iconButton, sectionTitle, emptyState, toast } from '../ui/components.js';
+import { globeHeart } from '../ui/globe.js';
 import { stationTile } from './radio.js';
 
 const DARK_TILES = 'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png';
@@ -74,36 +75,22 @@ export const GlobeScreen = () => {
   };
 
   const paintMap = () => {
+    // The offline round map: drag to turn it, tap a dot to hear that place.
     mapHost.update({
       children: [
-        Maps({
-          height: 320,
-          width: '100%',
-          center: selected ? [selected.lat, selected.lon] : [5, -20],
-          zoom: selected ? 5 : 1,
-          minZoom: 1,
-          maxZoom: 12,
-          tileUrl: DARK_TILES,
-          attribution: '© OpenStreetMap · © CARTO',
-          markers: places.slice(0, 120).map((place) => ({
-            position: { lat: place.lat, lng: place.lon },
-            id: place.id,
-            label: place.name,
-            color: tokens.accent,
-            data: place.id,
-          })),
-          markerColor: tokens.accent,
-          onMarkerClick: (marker) => {
-            const found = places.find((place) => place.id === (marker?.data || marker?.id));
-            if (!found) return;
-            selected = found;
+        globeHeart({
+          places,
+          size: Math.min(360, window.innerWidth - 48),
+          initial: selected ? { lat: selected.lat, lon: selected.lon } : undefined,
+          onPlace: (place) => {
+            selected = place;
             paintList();
-            paintMap();
           },
         }),
       ],
     });
   };
+;
 
   radio
     .places()
