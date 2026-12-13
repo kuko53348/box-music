@@ -11,7 +11,7 @@ import { radio } from '../data/radio.js';
 import { library } from '../data/library.js';
 import { player } from '../data/player.js';
 import { iconButton, sectionTitle, emptyState, toast } from '../ui/components.js';
-import { globeHeart } from '../ui/globe.js';
+import { earthGlobe } from '../ui/earthGlobe.js';
 import { stationTile } from './radio.js';
 
 const DARK_TILES = 'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png';
@@ -78,7 +78,7 @@ export const GlobeScreen = () => {
     // The offline round map: drag to turn it, tap a dot to hear that place.
     mapHost.update({
       children: [
-        globeHeart({
+        earthGlobe({
           places,
           size: Math.min(360, window.innerWidth - 48),
           initial: selected ? { lat: selected.lat, lon: selected.lon } : undefined,

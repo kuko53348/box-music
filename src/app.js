@@ -2,7 +2,7 @@
 // above the custom tabs, and every route of the Android app. Screens are
 // functions; navigation is the router; playback is the one store that crosses
 // every screen.
-import { runApp, Scaffold, Column, Modal, Input, Button, Text, getCurrentPath, replace, subscribe, ensureErrorReporter } from 'flet-box';
+import { runApp, Scaffold, Column, Modal, Input, Button, Text, getCurrentPath, replace, subscribe, ensureErrorReporter, atLeast } from 'flet-box';
 import './database/themes.js';
 import { tokens, backgroundById } from './database/themes.js';
 import { settings } from './core/prefs.js';
@@ -10,7 +10,7 @@ import { t } from './core/i18n.js';
 import { audioWidget } from './data/player.js';
 import { startGenreFinder } from './data/genreFinder.js';
 import { miniPlayer } from './ui/miniPlayer.js';
-import { navBar } from './ui/navBar.js';
+import { navBar, navSidebar } from './ui/navBar.js';
 import { HomeScreen } from './screens/home.js';
 import { SearchScreen } from './screens/search.js';
 import { RadioScreen } from './screens/radio.js';
@@ -63,7 +63,11 @@ const buildRoutes = () => ({
 // mini player. The <audio> element still has to stay mounted, so the chrome is
 // a wrapper that hides — it is never removed.
 const PLAYER_ROUTES = ['/reproduciendo', '/letra', '/karaoke'];
-const chrome = Column({ width: '100%', children: [miniPlayer(), navBar()] });
+// Adaptive scaffold: on a phone the five tabs are a bottom bar; from `md` up
+// they are a pinned sidebar and the bottom keeps only the mini player.
+const wide = atLeast('md');
+const chrome = Column({ width: '100%', children: wide ? [miniPlayer()] : [miniPlayer(), navBar()] });
+const sidebar = wide ? navSidebar() : null;
 
 // The icon pack (Ajustes → Iconos) is one attribute icons.css reads.
 const applyIconPack = () => {
@@ -75,6 +79,7 @@ settings.subscribe(applyIconPack);
 const paintChrome = (path) => {
   const hidden = PLAYER_ROUTES.some((route) => path === route || path.startsWith(`${route}/`));
   chrome.update({ display: hidden ? 'none' : 'flex' });
+  sidebar?.update({ display: hidden ? 'none' : 'flex' });
 };
 
 const bottomBar = Column({ width: '100%', children: [audioWidget(), chrome] });
@@ -82,6 +87,8 @@ const bottomBar = Column({ width: '100%', children: [audioWidget(), chrome] });
 const app = Scaffold({
   routes: buildRoutes(),
   bottomBar,
+  leftNavBar: sidebar ? () => sidebar : null,
+  leftNavBarWidth: 240,
   backgroundColor: tokens.background,
   gradient: backgroundById(settings.get().background),
 });

@@ -9,8 +9,10 @@ import { t } from '../core/i18n.js';
 const tabs = () => [
   { icon: 'home', label: t('shellHome'), route: '/', match: (path) => path === '/' || path.startsWith('/mix') },
   { icon: 'search', label: t('shellSearch'), route: '/buscar', match: (path) => path.startsWith('/buscar') },
-  { icon: 'radio', label: t('shellRadio'), route: '/radio', match: (path) => path.startsWith('/radio') },
-  { icon: 'library_music', label: t('shellLibrary'), route: '/biblioteca', match: (path) => path.startsWith('/biblioteca') || path.startsWith('/lista') },
+  // The Android shell uses Lucide's radio and library: online is the
+  // broadcast cut and library the books cut of Material Symbols.
+  { icon: 'online', label: t('shellRadio'), route: '/radio', match: (path) => path.startsWith('/radio') },
+  { icon: 'library', label: t('shellLibrary'), route: '/biblioteca', match: (path) => path.startsWith('/biblioteca') || path.startsWith('/lista') },
   { icon: 'settings', label: t('shellSettings'), route: '/ajustes', match: (path) => path.startsWith('/ajustes') },
 ];
 
@@ -65,6 +67,60 @@ export const navBar = () => {
 
   paint(getCurrentPath() || '/');
   const unsubscribe = subscribe((_route, _params, _query) => paint(getCurrentPath() || '/'));
+  bar.onUnmount(() => unsubscribe());
+  return bar;
+};
+
+/**
+ * The same five tabs as a vertical sidebar for wide screens: the adaptive
+ * Scaffold pins it on the left (a Drawer on a phone, where it is never built).
+ */
+export const navSidebar = () => {
+  const items = tabs();
+  const entries = items.map((item) => {
+    const icon = Icon({ name: item.icon, size: 22, color: tokens.textFaint });
+    const label = Text({ text: item.label, size: 14, weight: '500', color: tokens.textFaint, lineClamp: 1 });
+    const row = Row({
+      width: '100%',
+      height: 44,
+      gap: 12,
+      paddingLeft: 16,
+      paddingRight: 12,
+      borderRadius: 999,
+      alignItems: 'center',
+      cursor: 'pointer',
+      onPress: () => goTo(item.route),
+      'aria-label': item.label,
+      children: [icon, label],
+    });
+    return { item, row, icon, label };
+  });
+
+  const paint = (path) => {
+    entries.forEach(({ item, row, icon, label }) => {
+      const active = item.match(path);
+      row.update({ bgColor: active ? tokens.accentSoft : 'transparent' });
+      icon.update({ name: item.icon, size: 22, color: active ? tokens.accent : tokens.textFaint, fill: active });
+      label.update({ color: active ? tokens.text : tokens.textFaint, weight: active ? '600' : '500' });
+      if (active) row.setAttribute('aria-current', 'page');
+      else row.removeAttribute('aria-current');
+    });
+  };
+
+  const bar = Column({
+    width: '100%',
+    height: '100%',
+    gap: 4,
+    paddingTop: 16,
+    paddingLeft: 12,
+    paddingRight: 12,
+    bgColor: tokens.surface,
+    borderRight: `1px solid ${tokens.border}`,
+    children: entries.map((entry) => entry.row),
+  });
+
+  paint(getCurrentPath() || '/');
+  const unsubscribe = subscribe(() => paint(getCurrentPath() || '/'));
   bar.onUnmount(() => unsubscribe());
   return bar;
 };

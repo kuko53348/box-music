@@ -1,4 +1,4 @@
-// ui/globe.js — globeHeart: a round, offline world map on a <canvas> that turns
+// ui/earthGlobe.js — earthGlobe: a round, offline world map on a <canvas> that turns
 // under the finger. Port of the Flutter app's GlobePainter (orthographic
 // projection): atmosphere, ocean, graticule, country outlines, one dot per
 // country and a brighter one per place that has stations. The outlines come
@@ -50,7 +50,7 @@ const world = () => {
  * The round world map, offline and draggable.
  * @param {{ places?: any[], size?: number, onPlace?: (place: any) => void, initial?: { lat: number, lon: number } }} [options]
  */
-export const globeHeart = (options = {}) => {
+export const earthGlobe = (options = {}) => {
   const { places = [], onPlace, initial } = options;
   const size = options.size || Math.min(360, (typeof window !== 'undefined' ? window.innerWidth : 360) - 48);
   const radius = size / 2 - 10;
@@ -312,3 +312,6 @@ export const globeHeart = (options = {}) => {
 
   return Container({ width: '100%', alignItems: 'center', children: [canvas] });
 };
+
+/** Old name, kept so existing imports keep working. @deprecated Use earthGlobe. */
+export const globeHeart = earthGlobe;
