@@ -86,12 +86,15 @@ export const navBar = () => {
     const inset = style.borderRadius ? 8 : 0;
     bar.update({
       bgColor: style.bgColor,
-      width: '100%',
-      // The bar always keeps lateral air (the tabs never touch the screen
-      // edge); a themed preset adds its radius and a bottom margin.
+      // A themed pill is inset 8px: the width gives back exactly what the
+      // margins add, so the rounded corners never sit on the screen edge and
+      // nothing overflows.
+      width: inset ? `calc(100% - ${inset * 2}px)` : '100%',
+      marginLeft: inset,
+      marginRight: inset,
+      marginBottom: inset,
       paddingLeft: 16,
       paddingRight: 16,
-      marginBottom: inset,
       borderRadius: style.borderRadius ?? 0,
       backdropFilter: style.backdropFilter,
       borderTop: style.border || `1px solid ${tokens.border}`,
