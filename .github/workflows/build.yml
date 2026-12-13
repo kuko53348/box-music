@@ -36,7 +36,7 @@ name: Deploy box-music
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, master ]
     # Deliberately NO tags: trigger. The github-pages environment only accepts
     # deployments from the default branch, so a run that starts from a tag fails
     # at the deploy job with "Tag v1.0.0 is not allowed to deploy to github-pages
