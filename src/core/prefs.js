@@ -20,6 +20,7 @@ const DEFAULTS = {
   radioCountry: 'CO',
   lyricsOnline: true,
   prefetch: true,
+  autoGenres: true,
 };
 
 export const systemLang = () => {

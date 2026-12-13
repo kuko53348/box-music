@@ -412,7 +412,10 @@ export const PhoneScreen = () => {
     label: t('libAllowAccess'),
     hint: t('libPermText'),
     icon: 'library_music',
-    accept: 'audio/*',
+    // `audio/*` alone leaves out files the OS reports as octet-stream or
+    // video/mp4: on Android an .m4a or .opus with no MIME mapping was not even
+    // shown in the picker. The extensions are the same list spelled out.
+    accept: 'audio/*,.mp3,.m4a,.m4b,.aac,.flac,.ogg,.oga,.opus,.wav,.wma,.aiff,.aif,.mp4,.webm,.amr,.mid,.midi',
     multiple: true,
     maxSize: 300 * 1024 * 1024,
     onFiles: async(files, meta) => {

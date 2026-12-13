@@ -2,12 +2,13 @@
 // above the custom tabs, and every route of the Android app. Screens are
 // functions; navigation is the router; playback is the one store that crosses
 // every screen.
-import { runApp, Scaffold, Column, Modal, Input, Button, Text, getCurrentPath, replace, subscribe } from 'flet-box';
+import { runApp, Scaffold, Column, Modal, Input, Button, Text, getCurrentPath, replace, subscribe, ensureErrorReporter } from 'flet-box';
 import './database/themes.js';
 import { tokens, backgroundById } from './database/themes.js';
 import { settings } from './core/prefs.js';
 import { t } from './core/i18n.js';
 import { audioWidget } from './data/player.js';
+import { startGenreFinder } from './data/genreFinder.js';
 import { miniPlayer } from './ui/miniPlayer.js';
 import { navBar } from './ui/navBar.js';
 import { HomeScreen } from './screens/home.js';
@@ -91,7 +92,10 @@ settings.subscribe(() => {
   replace(getCurrentPath());
 });
 
+// The error modal's issue button files the report in this app's repo.
+ensureErrorReporter({ githubRepo: 'kuko53348/dr-music-fletbox' });
 runApp(app, 'root');
+startGenreFinder();
 
 // First run: the same welcome the Android app shows, reduced to what the web
 // needs (a name for the greeting, and a clear "start").

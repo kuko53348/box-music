@@ -37,6 +37,9 @@ let state = {
   locals: Array.isArray(stored.locals) ? stored.locals : [],
   downloads: Array.isArray(stored.downloads) ? stored.downloads : [],
   counts: stored.counts && typeof stored.counts === 'object' ? stored.counts : {},
+  // id -> { genre, source, at } from the automatic genre finder (or null when
+  // it looked and found nothing, with `at` so it is not retried for 30 days).
+  autoGenres: stored.autoGenres && typeof stored.autoGenres === 'object' ? stored.autoGenres : {},
 };
 
 const events = createEmitter();
@@ -251,9 +254,29 @@ export const library = {
     return state.counts[id] || 0;
   },
 
+  /** The genre a track is filed under: the automatic one first, then its own tag. */
+  genreOf(track) {
+    return state.autoGenres[track?.id]?.genre || track?.genre || null;
+  },
+
+  /** Something the automatic genre finder should look at (no genre yet). */
+  needsAutoGenre(track) {
+    return Boolean(track?.id) && !library.genreOf(track);
+  },
+
+  /** Saves what the finder learned; `genre: null` records the miss and its date. */
+  setAutoGenre(id, genre, source = 'internet') {
+    if (!id) return;
+    state = {
+      ...state,
+      autoGenres: { ...state.autoGenres, [id]: { genre: genre || null, source, at: Date.now() } },
+    };
+    commit();
+  },
+
   /** Groups the library by one of the three faces a reader browses by. */
   groups(kind) {
-    const key = kind === 'artist' ? (track) => track.artist : kind === 'album' ? (track) => track.album : (track) => track.genre;
+    const key = kind === 'artist' ? (track) => track.artist : kind === 'album' ? (track) => track.album : (track) => library.genreOf(track);
     const map = new Map();
     for (const track of library.known()) {
       const name = key(track);
@@ -309,6 +332,7 @@ export const library = {
       locals: array(data.locals),
       downloads: array(data.downloads),
       counts: data.counts && typeof data.counts === 'object' ? data.counts : {},
+      autoGenres: data.autoGenres && typeof data.autoGenres === 'object' ? data.autoGenres : state.autoGenres,
     };
     commit();
     return true;

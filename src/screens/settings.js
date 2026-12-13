@@ -111,6 +111,7 @@ const backupPayload = () => {
       searches: state.searches,
       downloads: state.downloads,
       counts: state.counts,
+      autoGenres: state.autoGenres,
     },
     settings: {
       lang: settings.get().lang,
@@ -276,6 +277,7 @@ export const SettingsScreen = () => {
       groupLabel(t('setHeaderPerformance')),
       rowSwitch('bolt', t('setPrefetchTitle'), t('setPrefetchSubtitle'), settings.get().prefetch, (value) => settings.set({ prefetch: value })),
       groupLabel(t('setHeaderLyrics')),
+      rowSwitch('tags', t('setAutoGenresTitle'), t('setAutoGenresSubtitle'), settings.get().autoGenres, (value) => settings.set({ autoGenres: value })),
       rowSwitch('mic', t('setLyricsTitle'), t('setLyricsSubtitle'), settings.get().lyricsOnline, (value) => settings.set({ lyricsOnline: value })),
       groupLabel(t('setHeaderPersonal')),
       nameRow(),
