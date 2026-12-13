@@ -100,3 +100,5 @@ findings back.
 | 2026-12-13T15:29:40.457Z | dr-music-fletbox | ✓ | — | — |
 | 2026-12-13T15:31:02.679Z | dr-music-fletbox | ✓ | — | — |
 | 2026-12-13T15:32:32.110Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T15:34:12.325Z | dr-music-fletbox | ✗ | ui | OFF_SCALE_SPACING |
+| 2026-12-13T15:34:30.305Z | dr-music-fletbox | ✓ | — | — |

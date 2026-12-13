@@ -368,8 +368,9 @@ export const toggle = (value, onChange, label) => {
   // The knob slides with translateX + a CSS transition; justifyContent only
   // swaps it instantly, which is why the switch "jumped" with no animation.
   const knob = Container({
-    width: 18,
-    height: 18,
+    // 26 − 2 border − 2×4 padding = 16: the knob fits exactly and stays centered.
+    width: 16,
+    height: 16,
     borderRadius: 999,
     transition: 'transform 160ms ease, background-color 160ms ease',
   });
