@@ -150,13 +150,17 @@ export const navSidebar = () => {
   return bar;
 };
 
-/** The app's identity for the sidebar's top row: name and logo. */
-export const brandHeader = () =>
-  Row({
+/**
+ * The app's identity for the sidebar's top row. Full (logo + name) while the
+ * sidebar is expanded; on the narrow rail only the logo, with no top padding.
+ */
+export const brandHeader = () => {
+  const label = Text({ text: 'DR Music', size: 18, weight: '700', color: tokens.text, lineClamp: 1 });
+  const row = Row({
     width: '100%',
     gap: 12,
     paddingLeft: 16,
-    paddingRight: 8,
+    paddingTop: 4,
     alignItems: 'center',
     children: [
       Container({
@@ -168,6 +172,16 @@ export const brandHeader = () =>
         justifyContent: 'center',
         children: [Icon({ name: 'music_note', size: 22, color: tokens.white })],
       }),
-      Text({ text: 'DR Music', size: 18, weight: '700', color: tokens.text, lineClamp: 1 }),
+      label,
     ],
   });
+  // The sidebar shrinks this slot to ~70 px when it collapses.
+  const observer = new ResizeObserver(() => {
+    const narrow = row.getBoundingClientRect().width < 120;
+    label.update({ visible: !narrow });
+    row.update({ paddingTop: narrow ? 0 : 4 });
+  });
+  observer.observe(row);
+  row.onUnmount(() => observer.disconnect());
+  return row;
+};
