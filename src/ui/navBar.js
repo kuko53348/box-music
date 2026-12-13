@@ -196,7 +196,6 @@ export const navSidebar = () => {
     collapsedHeader: brandMark(),
     widthExpanded: 240,
     widthCollapsed: 72,
-    widthMedium: 180,
     // One group with every destination: centered, nothing above or below it.
     railGroups: [
       { items: themeEntries.map((entry) => entry.el), position: 'top' },
