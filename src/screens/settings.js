@@ -108,6 +108,38 @@ const iconPackName = (id) => ICON_PACKS.find((pack) => pack.id === id)?.label ||
 
 const BAR_THEMES = ['solid', 'glass', 'neon', 'floating', 'bounce', 'spotlight'];
 
+const APP_BAR_THEMES = ['solid', 'glass', 'neon', 'floating'];
+
+const appBarThemeSheet = () => {
+  const host = Column({ width: '100%', gap: 4 });
+  const sheet = BottomSheet({ title: 'Barra superior', backgroundColor: tokens.surface, content: host });
+  const paint = () => {
+    host.update({
+      children: APP_BAR_THEMES.map((id) =>
+        Row({
+          width: '100%',
+          gap: 12,
+          padding: 16,
+          alignItems: 'center',
+          cursor: 'pointer',
+          onPress: () => {
+            settings.set({ appBarTheme: id });
+            paint();
+            sheet.close();
+          },
+          children: [
+            Text({ text: id, size: 16, color: tokens.text, flex: 1 }),
+            settings.get().appBarTheme === id ? Icon({ name: 'check', size: 20, color: tokens.accent }) : null,
+          ].filter(Boolean),
+        }),
+      ),
+    });
+  };
+  paint();
+  sheet.open();
+  return sheet;
+};
+
 const barThemeSheet = () => {
   const host = Column({ width: '100%', gap: 4 });
   const sheet = BottomSheet({ title: 'Barra inferior', backgroundColor: tokens.surface, content: host });
@@ -395,6 +427,7 @@ export const SettingsScreen = () => {
       settingRow('translate', t('languageTitle'), languageName(settings.get().lang), null, () => languageSheet()),
       settingRow('interests', 'Iconos', iconPackName(settings.get().iconPack), null, () => iconPackSheet()),
       settingRow('tune', 'Barra inferior', settings.get().barTheme || 'solid', null, () => barThemeSheet()),
+      settingRow('web_asset', 'Barra superior', settings.get().appBarTheme || 'solid', null, () => appBarThemeSheet()),
       groupLabel(t('setHeaderBackup')),
       settingRow('download', t('backupExportTitle'), t('backupExportSubtitle'), null, downloadBackup),
       Container({ width: '100%', paddingLeft: 16, paddingRight: 16, paddingTop: 8, children: [importBackup(() => goTo('/ajustes'))] }),

@@ -74,6 +74,12 @@ const applyIconPack = () => {
   if (typeof document !== 'undefined') document.body.dataset.icons = settings.get().iconPack || 'filled';
 };
 applyIconPack();
+// AppBar theme (Ajustes → Barra superior): one attribute the framework reads.
+const applyAppBarTheme = () => {
+  if (typeof document !== 'undefined') document.body.dataset.appbar = settings.get().appBarTheme || 'solid';
+};
+applyAppBarTheme();
+settings.subscribe(applyAppBarTheme);
 settings.subscribe(applyIconPack);
 
 const paintChrome = (path) => {

@@ -25,6 +25,7 @@ const DEFAULTS = {
   // Applied as body[data-icons] and read by icons.css.
   iconPack: 'filled',
   barTheme: 'solid',
+  appBarTheme: 'solid',
 };
 
 export const systemLang = () => {
