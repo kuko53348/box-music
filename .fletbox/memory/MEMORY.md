@@ -8,3 +8,4 @@ Read this at the start of every session; open the files it points at.
 - [Image onError gets the Event](notes/image-onerror-event.md) — hide a broken `<img>` via `event.currentTarget`, never `img.update()`
 - [SPA fallback module URLs](notes/spa-fallback-module-url.md) — deep-link smoke tests need an index.html fallback that rewrites the module URLs to absolute
 - [Visual parity pixel diff](notes/visual-parity-pixel-diff.md) — screenshot a route at the reference size and diff vs docs/img with a canvas
+- [Test playback directly](notes/test-playback-directly.md) — drive `player.playQueue` from the page to get a current track without clicking a row
