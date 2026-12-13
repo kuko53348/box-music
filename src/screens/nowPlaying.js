@@ -198,7 +198,10 @@ export const NowPlayingScreen = () => {
   let dragging = null;
 
   const kindLabel = Text({ text: radio ? t('radioLive').toUpperCase() : t('playNowPlayingUpper'), size: 12, weight: '700', letterSpacing: 1.4, color: tokens.textDim, align: 'center', flex: 1 });
-  const coverHost = Container({ width: '100%', alignItems: 'center' });
+  // flex: 1 and centered: the artwork owns the free height, like the
+  // Expanded(Center(artwork)) of the Android screen, so the controls sit on
+  // the bottom edge instead of everything hugging the top.
+  const coverHost = Container({ width: '100%', flex: 1, alignItems: 'center', justifyContent: 'center' });
   const title = Text({ text: cleanTitle(track.title), size: 24, weight: '700', color: tokens.text, lineClamp: 2, flex: 1 });
   const subtitle = Text({
     text: radio ? radioPlace(track.station) : artistLabel(track.artist),
@@ -236,7 +239,7 @@ export const NowPlayingScreen = () => {
     shuffle.update({ children: [Icon({ name: 'shuffle', size: 26, color: on ? tokens.accent : tokens.textDim })] });
   }, { color: tokens.textDim });
 
-  const playButton = round('pause', t('playPause'), () => player.toggle(), { size: 64, bg: tokens.text, color: tokens.background, iconSize: 34 });
+  const playButton = round('pause', t('playPause'), () => player.toggle(), { size: 76, bg: tokens.text, color: tokens.background, iconSize: 34 });
 
   const repeat = round('repeat', 'repeat', () => {
     const mode = player.cycleRepeat();
@@ -285,8 +288,8 @@ export const NowPlayingScreen = () => {
   const actions = Row({
     width: '100%',
     justifyContent: 'space-between',
-    paddingLeft: 24,
-    paddingRight: 24,
+    paddingLeft: 16,
+    paddingRight: 16,
     children: [
       radio ? action('favorite', t('radioFavorites'), () => {
         library.toggleStation(track.station);
@@ -350,17 +353,18 @@ export const NowPlayingScreen = () => {
     downloadIcon.update({ name: saved ? 'check_circle' : task ? 'downloading' : 'download', color: saved ? tokens.accent : tokens.textDim });
   };
 
-  const cover = coverArt(track, 296, 12);
+  // The box takes its square from the height the flex area leaves (capped),
+  // never from a fixed number: at 320×568 a 296 square overlapped the top bar.
   coverHost.update({
     children: [
       Container({
-        width: '100%',
-        maxWidth: 340,
-        paddingLeft: 12,
-        paddingRight: 12,
-        children: [
-          Container({ width: '100%', borderRadius: 12, overflow: 'hidden', children: [cover] }),
-        ],
+        height: '100%',
+        maxHeight: 340,
+        aspectRatio: '1 / 1',
+        borderRadius: 12,
+        overflow: 'hidden',
+        shadow: '0 18px 40px rgba(0, 0, 0, 0.55)',
+        children: [coverArt(track, 296, 12, { fluid: true })],
       }),
     ],
   });
@@ -370,6 +374,7 @@ export const NowPlayingScreen = () => {
   const host = Column({
     width: '100%',
     maxWidth: 640,
+    height: '100%',
     alignSelf: 'center',
     paddingTop: 8,
     paddingBottom: 16,
@@ -378,8 +383,8 @@ export const NowPlayingScreen = () => {
       Row({
         width: '100%',
         gap: 4,
-        paddingLeft: 8,
-        paddingRight: 8,
+        paddingLeft: 16,
+        paddingRight: 16,
         alignItems: 'center',
         children: [
           round('keyboard_arrow_down', t('commonClose'), () => goBack(), { color: tokens.text, size: 40 }),
@@ -388,7 +393,6 @@ export const NowPlayingScreen = () => {
           queueButton,
         ],
       }),
-      Container({ height: 8 }),
       coverHost,
       Container({
         width: '100%',

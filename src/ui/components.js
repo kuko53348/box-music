@@ -91,12 +91,15 @@ const hideBroken = (event) => {
  * Album art with a real fallback: the gradient + note stay behind the image, so
  * a 404 (radio favicons are often dead) never paints a broken-file icon.
  */
-export const coverArt = (track, size, radius = 10) => {
+export const coverArt = (track, size, radius = 10, options = {}) => {
+  // `fluid` fills the parent box instead of a fixed square: the player sizes
+  // the artwork box from the free space, so the image cannot carry a number.
+  const { fluid = false } = options;
   const src = track?.thumbnail || track?.artUri || null;
   const radio = track?.source === 'radio';
   const fallback = Icon({
     name: radio ? 'radio' : 'music_note',
-    size: Math.max(16, size * 0.4),
+    size: fluid ? 64 : Math.max(16, size * 0.4),
     color: radio ? tokens.white : tokens.textFaint,
   });
   const children = [fallback];
@@ -105,8 +108,8 @@ export const coverArt = (track, size, radius = 10) => {
       Image({
         src,
         alt: '',
-        width: size,
-        height: size,
+        width: fluid ? '100%' : size,
+        height: fluid ? '100%' : size,
         fit: 'cover',
         position: 'absolute',
         top: 0,
@@ -116,9 +119,9 @@ export const coverArt = (track, size, radius = 10) => {
     );
   }
   return Container({
-    width: size,
-    height: size,
-    minWidth: size,
+    width: fluid ? '100%' : size,
+    height: fluid ? '100%' : size,
+    minWidth: fluid ? undefined : size,
     borderRadius: radius,
     bgColor: radio ? tokens.accent : undefined,
     gradient: radio ? undefined : tokens.coverGradient,
