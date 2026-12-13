@@ -82,7 +82,8 @@ export const navBar = () => {
     // pushed it past the screen edge and the tabs looked deformed.
     bar.update({
       bgColor: style.bgColor,
-      borderRadius: style.borderRadius ?? 0,
+      // Colors, blur and glow only: the bar's box (width, height, radius)
+      // stays the shell's, so the five tabs never move.
       backdropFilter: style.backdropFilter,
       borderTop: style.border || `1px solid ${tokens.border}`,
       boxShadow: style.boxShadow,
