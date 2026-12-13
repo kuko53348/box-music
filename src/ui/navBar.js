@@ -87,10 +87,10 @@ export const navBar = () => {
     bar.update({
       bgColor: style.bgColor,
       width: '100%',
-      // Sides are padding (inside the border box, so the tabs never move) and
-      // the bottom is a margin that reserves its own space.
-      paddingLeft: inset,
-      paddingRight: inset,
+      // The bar always keeps lateral air (the tabs never touch the screen
+      // edge); a themed preset adds its radius and a bottom margin.
+      paddingLeft: 8,
+      paddingRight: 8,
       marginBottom: inset,
       borderRadius: style.borderRadius ?? 0,
       backdropFilter: style.backdropFilter,
