@@ -289,17 +289,17 @@ export const SearchScreen = () => {
   const paintResults = () => {
     loadingHost.update({ visible: false });
     resultsHost.update({ visible: true });
+    const empty = () =>
+      emptyState('search_off', tabId === 'songs' ? t('searchNoResults') : tabId === 'artists' ? t('searchNoArtists') : tabId === 'lists' ? t('searchNoPlaylists') : t('searchNoAlbums'),
+        tabId === 'songs' ? t('searchTryOtherWords') : tabId === 'albums' ? t('searchNoAlbumsText') : null);
     if (!results.length) {
-      resultsHost.update({
-        children: [
-          emptyState('search_off', tabId === 'songs' ? t('searchNoResults') : tabId === 'artists' ? t('searchNoArtists') : tabId === 'lists' ? t('searchNoPlaylists') : t('searchNoAlbums'),
-            tabId === 'songs' ? t('searchTryOtherWords') : tabId === 'albums' ? t('searchNoAlbumsText') : null),
-        ],
-      });
+      resultsHost.update({ children: [empty()] });
       return;
     }
     const rows = tabId === 'songs' ? playRows(results) : tabId === 'artists' ? artistRows() : tabId === 'lists' ? listRows() : albumRows();
-    resultsHost.update({ children: rows });
+    // A tab can be empty even when the search found something (no playlists,
+    // no albums): it used to render a blank area under the tabs.
+    resultsHost.update({ children: rows.length ? rows : [empty()] });
   };
 
   const paintIdle = () => {

@@ -5,6 +5,7 @@
 import { Container, Row, Column, Text, Icon, Slider, BottomSheet, goTo, goBack, replace } from 'flet-box';
 import { tokens } from '../database/themes.js';
 import { t } from '../core/i18n.js';
+import { leaveScreen } from '../core/navigation.js';
 import { formatDuration, artistLabel, cleanTitle } from '../core/format.js';
 import { library } from '../data/library.js';
 import { radioPlace } from '../data/radio.js';
@@ -387,7 +388,7 @@ export const NowPlayingScreen = () => {
         paddingRight: 16,
         alignItems: 'center',
         children: [
-          round('keyboard_arrow_down', t('commonClose'), () => goBack(), { color: tokens.text, size: 40 }),
+          round('keyboard_arrow_down', t('commonClose'), () => leaveScreen(), { color: tokens.text, size: 40 }),
           kindLabel,
           sleepButton,
           queueButton,

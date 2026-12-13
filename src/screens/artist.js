@@ -5,6 +5,7 @@
 import { Container, Row, Column, Text, Icon, goBack, useParams } from 'flet-box';
 import { tokens } from '../database/themes.js';
 import { t } from '../core/i18n.js';
+import { leaveScreen } from '../core/navigation.js';
 import { countText, artistLabel } from '../core/format.js';
 import { library } from '../data/library.js';
 import { searchCache } from '../data/searchCache.js';
@@ -51,7 +52,7 @@ const detail = ({ title, subtitle, cover, tracks, shape }) => {
         paddingLeft: 8,
         paddingRight: 16,
         alignItems: 'center',
-        children: [iconButton('arrow_back', t('commonClose'), () => goBack())],
+        children: [iconButton('arrow_back', t('commonClose'), () => leaveScreen())],
       }),
       Column({
         width: '100%',

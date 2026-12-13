@@ -64,3 +64,10 @@ findings back.
 | 2026-12-13T02:54:56.355Z | dr-music-fletbox | ✗ | ui | OFF_SCALE_SPACING |
 | 2026-12-13T02:55:04.689Z | dr-music-fletbox | ✓ | — | — |
 | 2026-12-13T02:57:19.029Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T03:15:34.582Z | dr-music-fletbox | ✗ | api, surface | GATE_FAILED |
+| 2026-12-13T03:15:39.093Z | dr-music-fletbox | ✗ | api, surface | GATE_FAILED |
+| 2026-12-13T03:15:44.808Z | dr-music-fletbox | ✗ | api, surface | GATE_FAILED |
+| 2026-12-13T03:16:06.732Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T03:16:15.689Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T03:16:41.114Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T03:17:54.336Z | dr-music-fletbox | ✓ | — | — |

@@ -1,7 +1,7 @@
 // screens/settings.js — Ajustes, the battery guide and Acerca de. Same sections
 // as the Android app; the build has no native engine, so the YouTube card talks
 // to the local sidecar and the backup is a JSON file instead of SAF.
-import { Container, Row, Column, Text, Icon, BottomSheet, Button, FilePicker, Modal, goTo } from 'flet-box';
+import { Container, Row, Column, Text, Icon, Image, BottomSheet, Button, FilePicker, Modal, goTo } from 'flet-box';
 import { tokens, backgrounds, backgroundById, backgroundLabel } from '../database/themes.js';
 import { t } from '../core/i18n.js';
 import { library } from '../data/library.js';
@@ -397,18 +397,31 @@ export const AboutScreen = () => {
         gap: 12,
         alignItems: 'center',
         children: [
-          Container({
-            width: 64,
-            height: 64,
-            borderRadius: 16,
-            gradient: tokens.logoGradient,
-            alignItems: 'center',
-            justifyContent: 'center',
-            children: [Icon({ name: 'music_note', size: 34, color: tokens.white })],
-          }),
+          Image({ src: './src/assets/icon-192.png', alt: 'DR Music Free', width: 72, height: 72, borderRadius: 16 }),
           Text({ text: 'DR Music Free', size: 24, weight: '700', color: tokens.text }),
           Text({ text: t('aboutVersion', { version: APP_VERSION }), size: 14, color: tokens.textDim }),
           Text({ text: t('aboutMadeBy'), size: 14, color: tokens.textDim, align: 'center', lineHeight: 1.5 }),
+          Row({
+            gap: 8,
+            alignItems: 'center',
+            cursor: 'pointer',
+            onPress: () => window.open('https://github.com/kuko53348/dr-music-fletbox', '_blank'),
+            children: [
+              Icon({ name: 'code', size: 18, color: tokens.accent }),
+              Text({ text: 'kuko53348 · dr-music-fletbox', size: 14, weight: '600', color: tokens.accent }),
+            ],
+          }),
+          Text({ text: 'FletBox port · fork of codigodan/dr-music-android', size: 12, color: tokens.textFaint, align: 'center' }),
+          Row({
+            gap: 8,
+            alignItems: 'center',
+            cursor: 'pointer',
+            onPress: () => window.open('https://chat.whatsapp.com/Jqo7fxMOXXj5bcXpVd8SIE?mode=gi_t', '_blank'),
+            children: [
+              Icon({ name: 'forum', size: 18, color: tokens.accent }),
+              Text({ text: 'Grupo de WhatsApp', size: 14, weight: '600', color: tokens.accent }),
+            ],
+          }),
         ],
       }),
       sectionTitle(t('aboutLicense'), null, { paddingTop: 8, paddingBottom: 8, paddingLeft: 16, paddingRight: 16 }),
@@ -444,7 +457,19 @@ export const AboutScreen = () => {
           }),
         ],
       }),
-      Text({ text: t('aboutCodeSoon'), size: 14, color: tokens.textFaint, align: 'center', paddingTop: 16 }),
+      Row({
+        width: '100%',
+        justifyContent: 'center',
+        paddingTop: 16,
+        children: [
+          Text({
+            text: t('aboutCode'),
+            size: 14,
+            color: tokens.accent,
+            onPress: () => window.open('https://github.com/kuko53348/dr-music-fletbox', '_blank'),
+          }),
+        ],
+      }),
     ],
   });
 };

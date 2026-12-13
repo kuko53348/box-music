@@ -4,6 +4,7 @@
 import { Container, Row, Column, Text, Icon, Input, Button, goTo, goBack, useParams } from 'flet-box';
 import { tokens } from '../database/themes.js';
 import { t } from '../core/i18n.js';
+import { leaveScreen } from '../core/navigation.js';
 import { flagOf, countryName } from '../core/format.js';
 import { settings } from '../core/prefs.js';
 import { radio } from '../data/radio.js';
@@ -179,7 +180,7 @@ export const WorldScreen = () => {
         paddingRight: 8,
         alignItems: 'center',
         children: [
-          iconButton('arrow_back', t('commonClose'), () => goBack()),
+          iconButton('arrow_back', t('commonClose'), () => leaveScreen()),
           Text({ text: t('worldTitle'), size: 24, weight: '700', color: tokens.text, flex: 1, lineClamp: 1 }),
           iconButton('shuffle', t('worldSurprise'), surprise),
         ],
@@ -254,7 +255,7 @@ export const CountryScreen = () => {
         paddingRight: 8,
         alignItems: 'center',
         children: [
-          iconButton('arrow_back', t('commonClose'), () => goBack()),
+          iconButton('arrow_back', t('commonClose'), () => leaveScreen()),
           Text({ text: flagOf(code), size: 24 }),
           Text({ text: name, size: 24, weight: '700', color: tokens.text, flex: 1, lineClamp: 1 }),
         ],

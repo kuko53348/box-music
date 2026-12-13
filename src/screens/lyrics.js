@@ -4,6 +4,7 @@
 import { Container, Row, Column, Text, Icon, ProgressBar, goTo, goBack } from 'flet-box';
 import { tokens } from '../database/themes.js';
 import { t } from '../core/i18n.js';
+import { leaveScreen } from '../core/navigation.js';
 import { artistLabel, cleanTitle } from '../core/format.js';
 import { player } from '../data/player.js';
 import { lyricsFor } from '../data/lyrics.js';
@@ -23,7 +24,7 @@ const headerBar = (track, options = {}) => {
     bgColor: tokens.surface,
     borderBottom: `1px solid ${tokens.border}`,
     children: [
-      iconButton(karaoke ? 'close' : 'arrow_back', t('commonClose'), onClose || (() => goBack())),
+      iconButton(karaoke ? 'close' : 'arrow_back', t('commonClose'), onClose || (() => leaveScreen())),
       coverArt(track, 40, 8),
       Column({
         flex: 1,
@@ -90,7 +91,7 @@ const noSong = () =>
     maxWidth: 640,
     alignSelf: 'center',
     children: [
-      emptyState('lyrics', t('karaokeNothingPlaying'), t('lyricsNoSong'), iconButton('arrow_back', t('commonClose'), () => goBack())),
+      emptyState('lyrics', t('karaokeNothingPlaying'), t('lyricsNoSong'), iconButton('arrow_back', t('commonClose'), () => leaveScreen())),
     ],
   });
 
@@ -285,7 +286,9 @@ const karaokeStage = (track, onTap) => {
     // background (clipped to the text) is what the reader sees.
     backgroundClip: 'text',
     textFillColor: 'transparent',
-    gradient: `linear-gradient(90deg, ${tokens.accent} 0%, ${tokens.accent} 100%)`,
+    // bgImage (background-image), not gradient: the `background` shorthand
+    // resets background-clip to border-box and the text would vanish.
+    bgImage: `linear-gradient(90deg, ${tokens.accent} 0%, ${tokens.accent} 100%)`,
   });
   const next = Text({ text: '', size: 24, weight: '700', color: tokens.textDim, align: 'center', lineHeight: 1.2, lineClamp: 3 });
 
@@ -316,20 +319,33 @@ const karaokeStage = (track, onTap) => {
   });
 
   let data = null;
-  const paint = () => {
+  // The <audio> element reports its position ~4 times per second, which made
+  // the fill jump in quarter-second steps. A local clock interpolates between
+  // those events (snapshot + elapsed time while playing) and a rAF loop paints
+  // it, so the line follows the song smoothly like the Android PlaybackClock.
+  let clock = { time: 0, at: 0, playing: false };
+  const now = () => clock.time + (clock.playing ? (performance.now() - clock.at) / 1000 : 0);
+  const sync = () => {
+    const state = player.get();
+    clock = { time: state.time, at: performance.now(), playing: Boolean(state.playing) && !state.loading };
+  };
+  let lastPaintAt = 0;
+  let lastPercent = -1;
+  let lastIndex = -1;
+  const paint = (force = false) => {
     if (!data) return;
     if (data.status !== 'synced') {
       dots.forEach((dot) => dot.update({ bgColor: tokens.accentSoft }));
       current.update({
         text: data.status === 'plain' ? data.plain : data.status === 'instrumental' ? t('lyricsInstrumental') : t('lyricsNone'),
         size: 24,
-        gradient: `linear-gradient(90deg, ${tokens.textDim} 0%, ${tokens.textDim} 100%)`,
+        bgImage: `linear-gradient(90deg, ${tokens.textDim} 0%, ${tokens.textDim} 100%)`,
       });
       next.update({ text: '' });
       return;
     }
     const lines = data.lines;
-    const time = player.get().time + 0.15;
+    const time = now() + 0.15;
     const index = activeLine(lines, time);
     const line = index >= 0 ? lines[index] : null;
     const nextIndex = nextTextLine(lines, index);
@@ -337,13 +353,19 @@ const karaokeStage = (track, onTap) => {
     const singing = Boolean(line && line.text.trim());
     if (singing) {
       const percent = Math.round(sungProgress(lines, index, time) * 100);
-      current.update({
-        text: line.text,
-        size: 40,
-        gradient: `linear-gradient(90deg, ${tokens.white} ${percent}%, ${tokens.textDim} ${percent}%)`,
-      });
+      if (force || index !== lastIndex || percent !== lastPercent) {
+        lastIndex = index;
+        lastPercent = percent;
+        current.update({
+          text: line.text,
+          size: 40,
+          bgImage: `linear-gradient(90deg, ${tokens.white} ${percent}%, ${tokens.textDim} ${percent}%)`,
+        });
+      }
     } else {
-      current.update({ text: '♪', size: 40, gradient: `linear-gradient(90deg, ${tokens.accent} 0%, ${tokens.accent} 100%)` });
+      lastPercent = -1;
+      lastIndex = -1;
+      current.update({ text: '♪', size: 40, bgImage: `linear-gradient(90deg, ${tokens.accent} 0%, ${tokens.accent} 100%)` });
     }
     next.update({ text: following ? following.text : '' });
     let left = 0;
@@ -354,12 +376,31 @@ const karaokeStage = (track, onTap) => {
     dots.forEach((dot, k) => dot.update({ bgColor: k < left ? tokens.accent : tokens.accentSoft }));
   };
 
+  let raf = 0;
+  const loop = () => {
+    raf = requestAnimationFrame(loop);
+    const stamp = performance.now();
+    if (stamp - lastPaintAt < 100) return;
+    lastPaintAt = stamp;
+    paint();
+  };
+
   lyricsFor(track).then((result) => {
     data = result;
-    paint();
+    paint(true);
   });
-  const unsubscribe = player.subscribe(paint);
-  stage.onUnmount(() => unsubscribe());
+  const unsubscribe = player.subscribe(() => {
+    sync();
+    paint(true);
+  });
+  stage.onMount(() => {
+    sync();
+    raf = requestAnimationFrame(loop);
+  });
+  stage.onUnmount(() => {
+    cancelAnimationFrame(raf);
+    unsubscribe();
+  });
   return stage;
 };
 
