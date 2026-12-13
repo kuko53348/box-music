@@ -100,7 +100,7 @@ settings.subscribe(() => {
 });
 
 // The error modal's issue button files the report in this app's repo.
-ensureErrorReporter({ githubRepo: 'kuko53348/dr-music-fletbox' });
+ensureErrorReporter({ githubRepo: 'kuko53348/dr-music-fletbox', frameworkRepo: 'kuko53348/flet-box' });
 runApp(app, 'root');
 startGenreFinder();
 
