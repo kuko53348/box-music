@@ -200,6 +200,7 @@ export const HomeScreen = () => {
           width: '100%',
           paddingLeft: 16,
           paddingRight: 16,
+          paddingBottom: 16,
           children: [
             Row({
               gap: 8,

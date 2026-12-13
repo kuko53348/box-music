@@ -550,7 +550,7 @@ export const RadioScreen = () => {
     maxWidth: 640,
     alignSelf: 'center',
     paddingTop: 16,
-    paddingBottom: 24,
+    paddingBottom: 32,
     gap: 8,
     children: [
       Row({

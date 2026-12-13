@@ -371,6 +371,7 @@ export const SettingsScreen = () => {
         width: '100%',
         justifyContent: 'center',
         paddingTop: 24,
+        paddingBottom: 24,
         children: [Text({ text: t('aboutVersion', { version: APP_VERSION }), size: 12, color: tokens.textFaint })],
       }),
     ],
@@ -456,7 +457,7 @@ export const AboutScreen = () => {
     width: '100%',
     maxWidth: 640,
     alignSelf: 'center',
-    paddingBottom: 32,
+    paddingBottom: 48,
     children: [
       Row({
         width: '100%',

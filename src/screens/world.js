@@ -170,7 +170,7 @@ export const WorldScreen = () => {
     width: '100%',
     maxWidth: 640,
     alignSelf: 'center',
-    paddingBottom: 24,
+    paddingBottom: 32,
     children: [
       Row({
         width: '100%',
@@ -245,7 +245,7 @@ export const CountryScreen = () => {
     width: '100%',
     maxWidth: 640,
     alignSelf: 'center',
-    paddingBottom: 24,
+    paddingBottom: 32,
     children: [
       Row({
         width: '100%',
