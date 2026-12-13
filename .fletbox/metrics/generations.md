@@ -147,3 +147,10 @@ findings back.
 | 2026-12-13T16:43:41.350Z | dr-music-fletbox | ✗ | surface | INVENTED_PROP |
 | 2026-12-13T16:43:50.594Z | dr-music-fletbox | ✗ | surface | INVENTED_PROP |
 | 2026-12-13T16:44:00.599Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T16:48:27.568Z | dr-music-fletbox | ✗ | surface | INVENTED_PROP |
+| 2026-12-13T16:48:37.257Z | dr-music-fletbox | ✗ | surface | INVENTED_PROP |
+| 2026-12-13T16:48:50.127Z | dr-music-fletbox | ✗ | surface | INVENTED_PROP |
+| 2026-12-13T16:48:59.448Z | dr-music-fletbox | ✗ | surface | INVENTED_PROP |
+| 2026-12-13T16:49:26.252Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T16:50:58.707Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T16:52:52.031Z | dr-music-fletbox | ✓ | — | — |

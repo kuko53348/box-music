@@ -5,6 +5,7 @@
 import { Container, Row, Column, Text, Icon, goTo, subscribe, getCurrentPath } from 'flet-box';
 import { tokens } from '../database/themes.js';
 import { t } from '../core/i18n.js';
+import { settings } from '../core/prefs.js';
 
 const tabs = () => [
   { icon: 'home', label: t('shellHome'), route: '/', match: (path) => path === '/' || path.startsWith('/mix') },
@@ -64,6 +65,32 @@ export const navBar = () => {
     borderTop: `1px solid ${tokens.border}`,
     children: buttons.map((entry) => entry.button),
   });
+
+  // barTheme: the same tab bar dressed like the framework's BottomNavigation
+  // presets (Ajustes → Barra inferior). Re-applied when the setting changes.
+  const paintTheme = () => {
+    const theme = settings.get().barTheme || 'solid';
+    const style = {
+      solid: { bgColor: tokens.surface, borderRadius: undefined, backdropFilter: undefined, border: undefined, boxShadow: undefined, margin: undefined },
+      glass: { bgColor: tokens.glass, borderRadius: 24, backdropFilter: 'blur(16px)', border: `1px solid ${tokens.glassBorder}`, boxShadow: undefined, margin: 8 },
+      neon: { bgColor: tokens.surface, borderRadius: 999, backdropFilter: undefined, border: `1px solid ${tokens.accent}`, boxShadow: `0 0 18px ${tokens.accentSoft}`, margin: 8 },
+      floating: { bgColor: tokens.surface2, borderRadius: 999, backdropFilter: undefined, border: `1px solid ${tokens.border}`, boxShadow: `0 8px 24px ${tokens.shadow}`, margin: 8 },
+      bounce: { bgColor: tokens.surface, borderRadius: 24, backdropFilter: undefined, border: `1px solid ${tokens.border}`, boxShadow: undefined, margin: 8 },
+      spotlight: { bgColor: tokens.surface2, borderRadius: 999, backdropFilter: undefined, border: `1px solid ${tokens.border}`, boxShadow: `0 -8px 24px ${tokens.accentSoft}`, margin: 8 },
+    }[theme] || {};
+    bar.update({
+      bgColor: style.bgColor,
+      borderRadius: style.borderRadius ?? 0,
+      backdropFilter: style.backdropFilter,
+      borderTop: style.border || `1px solid ${tokens.border}`,
+      boxShadow: style.boxShadow,
+      margin: style.margin ?? 0,
+      transition: 'background-color 200ms ease, border-radius 200ms ease',
+    });
+  };
+  paintTheme();
+  const offTheme = settings.subscribe(paintTheme);
+  bar.onUnmount(() => offTheme());
 
   paint(getCurrentPath() || '/');
   const unsubscribe = subscribe((_route, _params, _query) => paint(getCurrentPath() || '/'));
