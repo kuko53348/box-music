@@ -118,3 +118,10 @@ findings back.
 | 2026-12-13T16:09:51.878Z | dr-music-fletbox | ✓ | — | — |
 | 2026-12-13T16:11:48.406Z | dr-music-fletbox | ✓ | — | — |
 | 2026-12-13T16:13:27.655Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T16:16:29.208Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T16:18:24.864Z | dr-music-fletbox | ✗ | ui | OFF_SCALE_RADIUS |
+| 2026-12-13T16:18:32.552Z | dr-music-fletbox | ✗ | ui | OFF_SCALE_RADIUS |
+| 2026-12-13T16:18:42.082Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T16:20:48.077Z | dr-music-fletbox | ✗ | api, types, surface | UNKNOWN_PROP, TYPE_ERROR, INVENTED_PROP |
+| 2026-12-13T16:20:59.265Z | dr-music-fletbox | ✗ | api, types, surface | UNKNOWN_PROP, TYPE_ERROR, INVENTED_PROP |
+| 2026-12-13T16:21:10.276Z | dr-music-fletbox | ✓ | — | — |

@@ -119,8 +119,55 @@ export const navSidebar = () => {
     children: entries.map((entry) => entry.row),
   });
 
+  // The adaptive Scaffold wraps this in a CollapsibleSideBar: when it
+  // collapses (70 px) only the icons fit, so the labels hide and the rows
+  // center. Watching the width covers the toggle without the sidebar having to
+  // know about this content.
+  const layout = (narrow) => {
+    entries.forEach(({ row, label }) => {
+      row.update({
+        justifyContent: narrow ? 'center' : 'flex-start',
+        paddingLeft: narrow ? 0 : 16,
+        paddingRight: narrow ? 0 : 12,
+        gap: narrow ? 0 : 12,
+      });
+      label.update({ visible: !narrow });
+    });
+    bar.update({ paddingLeft: narrow ? 8 : 12, paddingRight: narrow ? 8 : 12 });
+  };
+  const observer = new ResizeObserver(() => {
+    const width = bar.getBoundingClientRect().width;
+    layout(width > 0 && width < 120);
+  });
+  observer.observe(bar);
+
   paint(getCurrentPath() || '/');
   const unsubscribe = subscribe(() => paint(getCurrentPath() || '/'));
-  bar.onUnmount(() => unsubscribe());
+  bar.onUnmount(() => {
+    observer.disconnect();
+    unsubscribe();
+  });
   return bar;
 };
+
+/** The app's identity for the sidebar's top row: name and logo. */
+export const brandHeader = () =>
+  Row({
+    width: '100%',
+    gap: 12,
+    paddingLeft: 16,
+    paddingRight: 8,
+    alignItems: 'center',
+    children: [
+      Container({
+        width: 36,
+        height: 36,
+        borderRadius: 12,
+        gradient: tokens.logoGradient,
+        alignItems: 'center',
+        justifyContent: 'center',
+        children: [Icon({ name: 'music_note', size: 22, color: tokens.white })],
+      }),
+      Text({ text: 'DR Music', size: 18, weight: '700', color: tokens.text, lineClamp: 1 }),
+    ],
+  });
