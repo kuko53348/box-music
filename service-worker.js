@@ -1,7 +1,7 @@
 // service-worker.js - PWA offline support
-// v4: icons.css changed again (the icon-pack switch). assets are cache-first,
-// so only a new cache name makes activate drop the cached copies.
-const CACHE_NAME = 'fletbox-v4';
+// v5: CSS left the cache-first group. Bump this when the cached shell must be
+// dropped: a changed file under the same cache name is never re-fetched.
+const CACHE_NAME = 'fletbox-v5';
 // Deployment prefix: a worker's own URL always sits at the app root, so this
 // is '/' at the host root and '/repo-name/' on a GitHub Pages project site.
 // Hard-coded '/' entries would miss every file under a subpath.
@@ -62,8 +62,9 @@ self.addEventListener('activate', event => {
 });
 
 // Hybrid caching:
-//  - Static assets (fonts/icons/images/css): cache-first (they are immutable
-//    per release and re-fetched only when missing).
+//  - Static assets (fonts/icons/images): cache-first (they are immutable per
+//    release and re-fetched only when missing). CSS is NOT static: it changes
+//    with every UI fix, and cache-first served the old icons.css forever.
 //  - Updatable shell (html/js/json, incl. src/app.js + config.json):
 //    network-first so a new release is picked up immediately, falling back to
 //    the cache when offline. This is what keeps OTA correct: the service worker
@@ -75,7 +76,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  const isStatic = /\.(png|jpe?g|svg|gif|webp|ico|woff2?|ttf|otf|css)$/i.test(url.pathname);
+  const isStatic = /\.(png|jpe?g|svg|gif|webp|ico|woff2?|ttf|otf)$/i.test(url.pathname);
 
   event.respondWith(
     (async() => {
