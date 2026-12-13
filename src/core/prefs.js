@@ -21,9 +21,6 @@ const DEFAULTS = {
   lyricsOnline: true,
   prefetch: true,
   autoGenres: true,
-  // Test switch: rounded (default) | rounded-medium | outlined | sharp, applied as
-  // body[data-icons] so icons.css picks the family.
-  iconPack: 'rounded',
 };
 
 export const systemLang = () => {
