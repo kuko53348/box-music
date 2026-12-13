@@ -1,0 +1,450 @@
+// screens/settings.js — Ajustes, the battery guide and Acerca de. Same sections
+// as the Android app; the build has no native engine, so the YouTube card talks
+// to the local sidecar and the backup is a JSON file instead of SAF.
+import { Container, Row, Column, Text, Icon, BottomSheet, Button, FilePicker, Modal, goTo } from 'flet-box';
+import { tokens, backgrounds, backgroundById, backgroundLabel } from '../database/themes.js';
+import { t } from '../core/i18n.js';
+import { library } from '../data/library.js';
+import { settings } from '../core/prefs.js';
+import { engineHealth } from '../data/youtube.js';
+import { sectionTitle, settingRow, groupLabel, iconButton, toggle, toast } from '../ui/components.js';
+import { promptName, confirmDialog } from '../ui/sheets.js';
+
+const APP_VERSION = '1.0.0';
+
+const rowSwitch = (icon, title, subtitle, value, onToggle) =>
+  settingRow(icon, title, subtitle, toggle(value, onToggle, title));
+
+const languageName = (code) => ({ es: 'Español', en: 'English', pt: 'Português' }[code] || code);
+
+const backgroundSheet = () => {
+  const host = Column({ width: '100%', gap: 8 });
+  const sheet = BottomSheet({
+    title: t('setBackgroundTitle'),
+    backgroundColor: tokens.surface,
+    content: Column({ width: '100%', gap: 8, children: [host] }),
+  });
+  const paint = () => {
+    host.update({
+      children: backgrounds.map((entry) =>
+        Row({
+          width: '100%',
+          gap: 12,
+          padding: 8,
+          borderRadius: 12,
+          bgColor: settings.get().background === entry.id ? tokens.accentSoft : 'transparent',
+          alignItems: 'center',
+          cursor: 'pointer',
+          onPress: () => {
+            settings.set({ background: entry.id });
+            paint();
+            sheet.close();
+          },
+          children: [
+            Container({
+              width: 44,
+              height: 44,
+              borderRadius: 12,
+              bgColor: entry.id === 'negro' ? backgroundById('negro') : tokens.surface2,
+              gradient: entry.gradient || tokens.logoGradient,
+            }),
+            Text({ text: backgroundLabel(entry.id), size: 16, color: tokens.text, flex: 1 }),
+            settings.get().background === entry.id ? Icon({ name: 'check', size: 20, color: tokens.accent }) : null,
+          ].filter(Boolean),
+        }),
+      ),
+    });
+  };
+  paint();
+  sheet.open();
+  return sheet;
+};
+
+const languageSheet = () => {
+  const host = Column({ width: '100%', gap: 4 });
+  const sheet = BottomSheet({
+    title: t('languageTitle'),
+    backgroundColor: tokens.surface,
+    content: host,
+  });
+  const paint = () => {
+    host.update({
+      children: ['es', 'en', 'pt'].map((code) =>
+        Row({
+          width: '100%',
+          gap: 12,
+          padding: 16,
+          alignItems: 'center',
+          cursor: 'pointer',
+          onPress: () => {
+            settings.set({ lang: code });
+            paint();
+            sheet.close();
+          },
+          children: [
+            Text({ text: languageName(code), size: 16, color: tokens.text, flex: 1 }),
+            settings.get().lang === code ? Icon({ name: 'check', size: 20, color: tokens.accent }) : null,
+          ].filter(Boolean),
+        }),
+      ),
+    });
+  };
+  paint();
+  sheet.open();
+  return sheet;
+};
+
+/* ── backup ──────────────────────────────────────────────────────────────── */
+
+const backupPayload = () => {
+  const state = library.get();
+  return {
+    app: 'dr-music-free',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    library: {
+      likes: state.likes,
+      playlists: state.playlists,
+      history: state.history,
+      stations: state.stations,
+      radioRecent: state.radioRecent,
+      searches: state.searches,
+      downloads: state.downloads,
+      counts: state.counts,
+    },
+    settings: {
+      lang: settings.get().lang,
+      name: settings.get().name,
+      background: settings.get().background,
+      autoplay: settings.get().autoplay,
+      lyricsOnline: settings.get().lyricsOnline,
+      prefetch: settings.get().prefetch,
+      radioCountry: settings.get().radioCountry,
+    },
+  };
+};
+
+const downloadBackup = () => {
+  try {
+    const data = JSON.stringify(backupPayload());
+    const blob = new Blob([data], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    const date = new Date().toISOString().slice(0, 10);
+    anchor.href = url;
+    anchor.download = t('backupFileName', { date });
+    anchor.click();
+    URL.revokeObjectURL(url);
+    const state = library.get();
+    toast(
+      t('backupSaved', {
+        summary: [
+          t('backupSumLiked', { count: state.likes.length }),
+          t('backupSumPlaylists', { count: state.playlists.length }),
+          t('backupSumStations', { count: state.stations.length }),
+        ].join(' · '),
+      }),
+      'success',
+    );
+  } catch (error) {
+    toast(t('backupSaveFailed', { error: String(error?.message || error) }), 'error');
+  }
+};
+
+const importBackup = (onDone) => {
+  const picker = FilePicker({
+    label: t('backupImportTileTitle'),
+    hint: t('backupImportSubtitle'),
+    icon: 'settings_backup_restore',
+    accept: 'application/json,.json',
+    multiple: false,
+    onFiles: async(files) => {
+      const file = files?.[0] || null;
+      if (!file) return;
+      try {
+        const payload = JSON.parse(await file.text());
+        if (payload?.app !== 'dr-music-free' || !payload.library) throw new Error(t('backupNotBackup'));
+        confirmDialog({
+          title: t('backupImportTitle'),
+          text: t('backupImportBody', { summary: t('backupSumLiked', { count: payload.library.likes?.length || 0 }) }),
+          confirmLabel: t('backupImport'),
+          onConfirm: () => {
+            library.restore(payload.library);
+            if (payload.settings) settings.set(payload.settings);
+            toast(t('backupImported', { summary: t('backupSumLiked', { count: payload.library.likes?.length || 0 }) }), 'success');
+            onDone?. ();
+          },
+        });
+      } catch (error) {
+        toast(t('backupImportFailed', { error: String(error?.message || error) }), 'error');
+      }
+    },
+  });
+  return picker;
+};
+
+/* ── settings ────────────────────────────────────────────────────────────── */
+
+export const SettingsScreen = () => {
+  let engine = { up: null, at: 0 };
+  const engineHost = Column({ width: '100%', gap: 4 });
+
+  const paintEngine = () => {
+    const up = engine.up;
+    engineHost.update({
+      children: [
+        Row({
+          width: '100%',
+          gap: 8,
+          alignItems: 'center',
+          children: [
+            Icon({ name: up ? 'check_circle' : up === false ? 'error_outline' : 'progress_activity', size: 16, color: up ? tokens.success : up === false ? tokens.warning : tokens.textDim }),
+            Text({
+              text: up ? t('setAllReady') : up === false ? t('setYtNever') : t('setChecking'),
+              size: 12,
+              color: up ? tokens.success : tokens.textDim,
+            }),
+          ],
+        }),
+        Text({
+          text: t('setYtInfo', { when: engine.at ? new Date(engine.at).toLocaleString() : t('setYtNever') }),
+          size: 12,
+          color: tokens.textDim,
+          lineHeight: 1.4,
+        }),
+      ],
+    });
+  };
+
+  const updateEngine = () => {
+    engine = { up: null, at: 0 };
+    paintEngine();
+    engineHealth(true).then((up) => {
+      engine = { up, at: Date.now() };
+      paintEngine();
+      toast(up ? t('setAllReady') : t('radioLoadError'), up ? 'success' : 'warning');
+    });
+  };
+
+  paintEngine();
+  engineHealth().then((up) => {
+    engine = { up, at: Date.now() };
+    paintEngine();
+  });
+
+  const youtubeCard = Container({
+    width: '100%',
+    bgColor: tokens.surface2,
+    borderRadius: 12,
+    padding: 16,
+    gap: 8,
+    children: [
+      Text({ text: t('setYtUpdate'), size: 16, weight: '700', color: tokens.text }),
+      engineHost,
+      Button({ text: t('setYtUpdate'), icon: 'refresh', variant: 'filled', bgColor: tokens.accent, textColor: tokens.accentInk, onPress: updateEngine }),
+    ],
+  });
+
+  const nameRow = () => {
+    const name = String(settings.get().name || '').trim();
+    return settingRow('person', t('setNameTitle'), name || t('setNameEmpty'), null, () =>
+      promptName({ title: t('setNameTitle'), initial: name, hint: t('setNameHint'), onDone: (value) => settings.set({ name: value }) }),
+    );
+  };
+
+  return Column({
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    paddingBottom: 32,
+    children: [
+      Row({
+        width: '100%',
+        paddingTop: 16,
+        paddingLeft: 16,
+        paddingRight: 16,
+        children: [Text({ text: t('setTitle'), size: 24, weight: '700', color: tokens.text })],
+      }),
+      groupLabel('YouTube'),
+      Container({ width: '100%', paddingLeft: 16, paddingRight: 16, children: [youtubeCard] }),
+      groupLabel(t('setHeaderBackground')),
+      settingRow('battery_charging_full', t('setNoCutsTitle'), t('homeBatteryBody'), null, () => goTo('/ajustes/bateria')),
+      groupLabel(t('setHeaderPlayback')),
+      rowSwitch('all_inclusive', t('setAutoplayTitle'), t('setAutoplaySubtitle'), settings.get().autoplay, (value) => settings.set({ autoplay: value })),
+      groupLabel(t('setHeaderPerformance')),
+      rowSwitch('bolt', t('setPrefetchTitle'), t('setPrefetchSubtitle'), settings.get().prefetch, (value) => settings.set({ prefetch: value })),
+      groupLabel(t('setHeaderLyrics')),
+      rowSwitch('mic', t('setLyricsTitle'), t('setLyricsSubtitle'), settings.get().lyricsOnline, (value) => settings.set({ lyricsOnline: value })),
+      groupLabel(t('setHeaderPersonal')),
+      nameRow(),
+      settingRow('palette', t('setBackgroundTitle'), backgroundLabel(settings.get().background), null, () => backgroundSheet()),
+      settingRow('translate', t('languageTitle'), languageName(settings.get().lang), null, () => languageSheet()),
+      groupLabel(t('setHeaderBackup')),
+      settingRow('download', t('backupExportTitle'), t('backupExportSubtitle'), null, downloadBackup),
+      Container({ width: '100%', paddingLeft: 16, paddingRight: 16, paddingTop: 8, children: [importBackup(() => goTo('/ajustes'))] }),
+      groupLabel(t('setHeaderInfo')),
+      settingRow('info', t('setAboutTitle'), t('setAboutSubtitle'), null, () => goTo('/ajustes/acerca')),
+      Row({
+        width: '100%',
+        justifyContent: 'center',
+        paddingTop: 24,
+        children: [Text({ text: t('aboutVersion', { version: APP_VERSION }), size: 12, color: tokens.textFaint })],
+      }),
+    ],
+  });
+};
+
+/* ── battery guide ───────────────────────────────────────────────────────── */
+
+export const BatteryScreen = () => {
+  const step = (icon, title, text) =>
+    Row({
+      width: '100%',
+      gap: 12,
+      paddingTop: 16,
+      paddingBottom: 16,
+      paddingLeft: 16,
+      paddingRight: 16,
+      alignItems: 'flex-start',
+      children: [
+        Container({
+          width: 40,
+          height: 40,
+          borderRadius: 999,
+          bgColor: tokens.accentSoft,
+          alignItems: 'center',
+          justifyContent: 'center',
+          children: [Icon({ name: icon, size: 22, color: tokens.accent })],
+        }),
+        Column({
+          flex: 1,
+          gap: 4,
+          children: [
+            Text({ text: title, size: 16, weight: '700', color: tokens.text }),
+            Text({ text, size: 14, color: tokens.textDim, lineHeight: 1.5 }),
+          ],
+        }),
+      ],
+    });
+
+  return Column({
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    paddingBottom: 24,
+    children: [
+      Row({
+        width: '100%',
+        paddingTop: 16,
+        paddingBottom: 8,
+        paddingLeft: 8,
+        paddingRight: 16,
+        alignItems: 'center',
+        gap: 8,
+        children: [
+          iconButton('arrow_back', t('commonClose'), () => goTo('/ajustes')),
+          Text({ text: t('batteryTitle'), size: 24, weight: '700', color: tokens.text, flex: 1 }),
+        ],
+      }),
+      Container({
+        width: '100%',
+        paddingLeft: 16,
+        paddingRight: 16,
+        children: [Text({ text: t('batteryIntroXiaomi', { manufacturer: 'Xiaomi', model: 'HyperOS' }), size: 14, color: tokens.textDim, lineHeight: 1.5 })],
+      }),
+      step('notifications', t('batteryNotifTitle'), t('batteryNotifText')),
+      step('battery_alert', t('batteryRestrictTitle'), t('batteryRestrictTextXiaomi')),
+      step('restart_alt', t('batteryAutostartTitle'), t('batteryAutostartText')),
+      step('lightbulb', t('batteryTip'), t('batteryIntro')),
+      Container({
+        width: '100%',
+        padding: 16,
+        children: [Button({ text: t('batteryDone'), fullWidth: true, variant: 'filled', bgColor: tokens.accent, textColor: tokens.accentInk, onPress: () => goTo('/ajustes') })],
+      }),
+    ],
+  });
+};
+
+/* ── about ───────────────────────────────────────────────────────────────── */
+
+export const AboutScreen = () => {
+  const legalPoints = ['legalPoint1', 'legalPoint2', 'legalPoint3', 'legalPoint4', 'legalPoint5'];
+  return Column({
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    paddingBottom: 32,
+    children: [
+      Row({
+        width: '100%',
+        paddingTop: 16,
+        paddingBottom: 8,
+        paddingLeft: 8,
+        paddingRight: 16,
+        alignItems: 'center',
+        gap: 8,
+        children: [
+          iconButton('arrow_back', t('commonClose'), () => goTo('/ajustes')),
+          Text({ text: t('aboutTitle'), size: 24, weight: '700', color: tokens.text, flex: 1 }),
+        ],
+      }),
+      Column({
+        width: '100%',
+        paddingTop: 16,
+        paddingBottom: 24,
+        gap: 12,
+        alignItems: 'center',
+        children: [
+          Container({
+            width: 64,
+            height: 64,
+            borderRadius: 16,
+            gradient: tokens.logoGradient,
+            alignItems: 'center',
+            justifyContent: 'center',
+            children: [Icon({ name: 'music_note', size: 34, color: tokens.white })],
+          }),
+          Text({ text: 'DR Music Free', size: 24, weight: '700', color: tokens.text }),
+          Text({ text: t('aboutVersion', { version: APP_VERSION }), size: 14, color: tokens.textDim }),
+          Text({ text: t('aboutMadeBy'), size: 14, color: tokens.textDim, align: 'center', lineHeight: 1.5 }),
+        ],
+      }),
+      sectionTitle(t('aboutLicense'), null, { paddingTop: 8, paddingBottom: 8, paddingLeft: 16, paddingRight: 16 }),
+      Text({ text: t('aboutLicenseText', { author: 'Código Dan' }), size: 14, color: tokens.textDim, lineHeight: 1.5, paddingLeft: 16, paddingRight: 16 }),
+      sectionTitle(t('aboutLegal'), null, { paddingTop: 24, paddingBottom: 8, paddingLeft: 16, paddingRight: 16 }),
+      ...legalPoints.map((key) =>
+        Row({
+          width: '100%',
+          gap: 8,
+          paddingTop: 4,
+          paddingBottom: 4,
+          paddingLeft: 16,
+          paddingRight: 16,
+          alignItems: 'flex-start',
+          children: [
+            Text({ text: '•', size: 16, color: tokens.textDim }),
+            Text({ text: t(key), size: 14, color: tokens.textDim, lineHeight: 1.5, flex: 1 }),
+          ],
+        }),
+      ),
+      Container({
+        width: '100%',
+        paddingTop: 16,
+        paddingLeft: 16,
+        paddingRight: 16,
+        children: [
+          Button({
+            text: t('updateCheck'),
+            icon: 'system_update',
+            variant: 'outlined',
+            fullWidth: true,
+            onPress: () => toast(t('updateNoRepo'), 'normal'),
+          }),
+        ],
+      }),
+      Text({ text: t('aboutCodeSoon'), size: 14, color: tokens.textFaint, align: 'center', paddingTop: 16 }),
+    ],
+  });
+};
+
+export { Modal };

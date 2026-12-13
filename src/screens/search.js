@@ -1,0 +1,467 @@
+// screens/search.js — Buscar: the field, the three scopes (Todo · Mi música ·
+// YouTube), and the four result tabs of the Android app. A song you already
+// have is blue with a check, and its heart is filled.
+import { Column, Row, Text, Icon, Container, Input, Button, goTo, useQueryParams } from 'flet-box';
+import { tokens } from '../database/themes.js';
+import { t } from '../core/i18n.js';
+import { artistLabel } from '../core/format.js';
+import { library } from '../data/library.js';
+import { player } from '../data/player.js';
+import { searchYoutube } from '../data/youtube.js';
+import { searchCache } from '../data/searchCache.js';
+import { trackTile, pill, coverArt, emptyState, iconButton, sectionTitle } from '../ui/components.js';
+import { trackMenu } from '../ui/trackMenu.js';
+
+const SCOPES = () => [
+  { id: 'all', label: t('searchScopeAll'), icon: 'layers' },
+  { id: 'mine', label: t('searchScopeMine'), icon: 'graphic_eq' },
+  { id: 'youtube', label: t('searchScopeYoutube'), icon: 'public' },
+];
+
+const TABS = () => [
+  { id: 'songs', label: t('searchTabSongs') },
+  { id: 'artists', label: t('searchTabArtists') },
+  { id: 'lists', label: t('searchTabPlaylists') },
+  { id: 'albums', label: t('searchTabAlbums') },
+];
+
+const scout = (track, query) => {
+  const text = String(query || '').toLowerCase();
+  if (!text) return true;
+  return `${track.title} ${track.artist}`.toLowerCase().includes(text);
+};
+
+const openTrack = (tracks, index) => player.playQueue(tracks, index, 'songs');
+
+const ownedIds = () => new Set(library.known().map((track) => track.id));
+
+export const SearchScreen = () => {
+  const params = useQueryParams() || {};
+  const initial = typeof params.q === 'string' ? params.q : '';
+
+  let scope = 'all';
+  let tabId = 'songs';
+  let query = initial;
+  let results = [];
+  let source = 'none';
+  let loading = false;
+  let requestId = 0;
+
+  const field = Input({
+    value: initial,
+    placeholder: t('searchHint'),
+    iconLeft: 'search',
+    iconColor: tokens.textDim,
+    iconSize: 22,
+    clearable: true,
+    fullWidth: true,
+    variant: 'filled',
+    borderRadius: 12,
+    onChange: (value) => {
+      query = value;
+      if (!value) paintIdle();
+    },
+    onEnter: (value) => {
+      query = value;
+      run(value);
+    },
+  });
+
+  const clearButton = Container({
+    width: 40,
+    height: 40,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+    'aria-label': t('searchClear'),
+    onPress: () => {
+      field.update({ value: '' });
+      query = '';
+      paintIdle();
+    },
+    children: [Icon({ name: 'close', size: 22, color: tokens.textDim })],
+  });
+
+  const searchRow = Row({
+    width: '100%',
+    gap: 8,
+    paddingLeft: 16,
+    paddingRight: 16,
+    alignItems: 'center',
+    children: [Container({ flex: 1, children: [field] }), clearButton],
+  });
+
+  const chipsHost = Row({ width: '100%', gap: 8, paddingLeft: 16, paddingRight: 16, wrap: 'wrap' });
+
+  const paintChips = () => {
+    chipsHost.update({
+      children: SCOPES().map((item) =>
+        pill(item.label, scope === item.id, () => {
+          scope = item.id;
+          paintChips();
+          if (query) run(query);
+          else paintIdle();
+        }, item.icon),
+      ),
+    });
+  };
+
+  const resultsHost = Column({ width: '100%', gap: 4 });
+  const headHost = Column({ width: '100%', gap: 8 });
+
+  const tabsRow = () => {
+    const tabs = TABS();
+    return Container({
+      width: '100%',
+      borderBottom: `1px solid ${tokens.border}`,
+      children: [
+        Row({
+          width: '100%',
+          gap: 24,
+          paddingLeft: 16,
+          paddingRight: 16,
+          children: tabs.map((item) =>
+            Column({
+              gap: 8,
+              cursor: 'pointer',
+              onPress: () => {
+                tabId = item.id;
+                paintResults();
+              },
+              children: [
+                Text({
+                  text: item.label,
+                  size: 16,
+                  weight: tabId === item.id ? '700' : '500',
+                  color: tabId === item.id ? tokens.accent : tokens.textDim,
+                }),
+                Container({
+                  width: '100%',
+                  height: 2,
+                  borderRadius: 4,
+                  bgColor: tabId === item.id ? tokens.accent : 'transparent',
+                }),
+              ],
+            }),
+          ),
+        }),
+      ],
+    });
+  };
+
+  const playRows = (tracks) =>
+    tracks.map((track, index) =>
+      trackTile(track, {
+        onPress: () => openTrack(tracks, index),
+        onMenu: () => trackMenu(track),
+        owned: ownedIds().has(track.id),
+        subtitle: `${artistLabel(track.artist)}${track.duration ? ` · ${Math.floor(track.duration / 60)}:${String(Math.floor(track.duration % 60)).padStart(2, '0')}` : ''}`,
+      }),
+    );
+
+  const artistRows = () => {
+    const map = new Map();
+    for (const track of results) {
+      const name = track.artist || t('commonUnknownArtist');
+      if (!map.has(name)) map.set(name, []);
+      map.get(name).push(track);
+    }
+    return [...map.entries()].map(([name, tracks]) =>
+      Row({
+        width: '100%',
+        gap: 12,
+        paddingTop: 8,
+        paddingBottom: 8,
+        paddingLeft: 16,
+        paddingRight: 16,
+        alignItems: 'center',
+        cursor: 'pointer',
+        onPress: () => goTo(`/buscar/artista/${encodeURIComponent(name)}`),
+        children: [
+          Container({
+            width: 48,
+            height: 48,
+            borderRadius: 999,
+            overflow: 'hidden',
+            children: [coverArt(tracks[0], 48, 999)],
+          }),
+          Column({
+            flex: 1,
+            gap: 4,
+            children: [
+              Text({ text: name, size: 16, weight: '600', color: tokens.text, lineClamp: 1 }),
+              Text({ text: t('commonSongCount', { count: tracks.length }), size: 14, color: tokens.textDim, lineClamp: 1 }),
+            ],
+          }),
+          Icon({ name: 'chevron_right', size: 20, color: tokens.textFaint }),
+        ],
+      }),
+    );
+  };
+
+  const albumRows = () => {
+    const map = new Map();
+    for (const track of results) {
+      const name = track.album;
+      if (!name) continue;
+      if (!map.has(name)) map.set(name, []);
+      map.get(name).push(track);
+    }
+    return [...map.entries()].map(([name, tracks]) =>
+      Row({
+        width: '100%',
+        gap: 12,
+        paddingTop: 8,
+        paddingBottom: 8,
+        paddingLeft: 16,
+        paddingRight: 16,
+        alignItems: 'center',
+        cursor: 'pointer',
+        onPress: () => goTo(`/buscar/album/${encodeURIComponent(name)}`),
+        children: [
+          coverArt(tracks[0], 48, 8),
+          Column({
+            flex: 1,
+            gap: 4,
+            children: [
+              Text({ text: name, size: 16, weight: '600', color: tokens.text, lineClamp: 1 }),
+              Text({ text: artistLabel(tracks[0].artist), size: 14, color: tokens.textDim, lineClamp: 1 }),
+            ],
+          }),
+          Icon({ name: 'chevron_right', size: 20, color: tokens.textFaint }),
+        ],
+      }),
+    );
+  };
+
+  const listRows = () => {
+    const text = String(query || '').toLowerCase();
+    return library
+      .get()
+      .playlists.filter((playlist) => playlist.name.toLowerCase().includes(text))
+      .map((playlist) =>
+        Row({
+          width: '100%',
+          gap: 12,
+          paddingTop: 8,
+          paddingBottom: 8,
+          paddingLeft: 16,
+          paddingRight: 16,
+          alignItems: 'center',
+          cursor: 'pointer',
+          onPress: () => goTo(`/lista/${encodeURIComponent(playlist.id)}`),
+          children: [
+            coverArt(playlist.tracks[0] || null, 48, 8),
+            Column({
+              flex: 1,
+              gap: 4,
+              children: [
+                Text({ text: playlist.name, size: 16, weight: '600', color: tokens.text, lineClamp: 1 }),
+                Text({ text: t('commonSongCount', { count: playlist.tracks.length }), size: 14, color: tokens.textDim }),
+              ],
+            }),
+            Icon({ name: 'chevron_right', size: 20, color: tokens.textFaint }),
+          ],
+        }),
+      );
+  };
+
+  const paintResults = () => {
+    if (!results.length) {
+      resultsHost.update({
+        children: [
+          emptyState('search_off', tabId === 'songs' ? t('searchNoResults') : tabId === 'artists' ? t('searchNoArtists') : tabId === 'lists' ? t('searchNoPlaylists') : t('searchNoAlbums'),
+            tabId === 'songs' ? t('searchTryOtherWords') : tabId === 'albums' ? t('searchNoAlbumsText') : null),
+        ],
+      });
+      return;
+    }
+    const rows = tabId === 'songs' ? playRows(results) : tabId === 'artists' ? artistRows() : tabId === 'lists' ? listRows() : albumRows();
+    resultsHost.update({ children: rows });
+  };
+
+  const paintIdle = () => {
+    headHost.update({ children: [] });
+    const mine = library
+      .known()
+      .filter((track) => scout(track, query))
+      .slice(0, 30);
+    if (!query && !library.get().searches.length) {
+      resultsHost.update({
+        children: [
+          emptyState('library_music', t('searchMineStartTitle'), t('searchMineStartText')),
+        ],
+      });
+      return;
+    }
+    if (!query) {
+      resultsHost.update({
+        children: [
+          sectionTitle(t('searchRecent'), null, { paddingTop: 16, paddingBottom: 8, paddingLeft: 16, paddingRight: 16 }),
+          ...library.get().searches.map((item) =>
+            Row({
+              width: '100%',
+              gap: 12,
+              height: 48,
+              paddingLeft: 16,
+              paddingRight: 8,
+              alignItems: 'center',
+              cursor: 'pointer',
+              onPress: () => {
+                field.update({ value: item });
+                query = item;
+                run(item);
+              },
+              children: [
+                Icon({ name: 'history', size: 20, color: tokens.textDim }),
+                Text({ text: item, size: 16, color: tokens.text, flex: 1, lineClamp: 1 }),
+                iconButton('close', t('searchRemove'), () => {
+                  library.removeSearch(item);
+                  paintIdle();
+                }),
+              ],
+            }),
+          ),
+        ],
+      });
+      return;
+    }
+    if (scope === 'youtube') {
+      resultsHost.update({ children: [emptyState('public', t('searchNoResults'), t('searchTryOtherWords'))] });
+      return;
+    }
+    resultsHost.update({
+      children: mine.length
+        ? [
+            sectionTitle(t('searchInYourMusic'), null, { paddingTop: 8, paddingBottom: 4, paddingLeft: 16, paddingRight: 16 }),
+            ...playRows(mine),
+            Row({
+              width: '100%',
+              justifyContent: 'center',
+              paddingTop: 8,
+              paddingBottom: 8,
+              children: [
+                Button({
+                  text: t('searchMineOnYoutube'),
+                  variant: 'text',
+                  icon: 'public',
+                  onPress: () => {
+                    scope = 'youtube';
+                    paintChips();
+                    run(query);
+                  },
+                }),
+              ],
+            }),
+          ]
+        : [emptyState('search_off', t('searchMineNoneTitle'), t('searchMineNoneText'))],
+    });
+  };
+
+  const run = async(value) => {
+    const text = String(value || '').trim();
+    if (!text) {
+      paintIdle();
+      return;
+    }
+    library.addSearch(text);
+    const token = ++requestId;
+    loading = true;
+    resultsHost.update({
+      children: [
+        Row({
+          width: '100%',
+          gap: 12,
+          padding: 24,
+          justifyContent: 'center',
+          alignItems: 'center',
+          children: [
+            Icon({ name: 'progress_activity', size: 20, color: tokens.accent }),
+            Text({ text: t('searchSearching'), size: 14, color: tokens.textDim }),
+          ],
+        }),
+      ],
+    });
+
+    if (scope !== 'youtube') {
+      const mine = library.known().filter((track) => scout(track, text));
+      if (scope === 'mine') {
+        if (token === requestId) {
+          loading = false;
+          headHost.update({ children: [] });
+          results = mine;
+          searchCache.set(mine);
+          resultsHost.update({
+            children: mine.length
+              ? playRows(mine)
+              : [emptyState('search_off', t('searchMineNoneTitle'), t('searchMineNoneText'))],
+          });
+        }
+        return;
+      }
+      if (mine.length) {
+        headHost.update({ children: [] });
+        resultsHost.update({
+          children: [
+            sectionTitle(t('searchInYourMusic'), null, { paddingTop: 8, paddingBottom: 4, paddingLeft: 16, paddingRight: 16 }),
+            ...playRows(mine.slice(0, 4)),
+            sectionTitle(t('searchFromYoutube'), null, { paddingTop: 16, paddingBottom: 4, paddingLeft: 16, paddingRight: 16 }),
+            Row({
+              width: '100%',
+              gap: 12,
+              padding: 24,
+              justifyContent: 'center',
+              children: [
+                Icon({ name: 'progress_activity', size: 20, color: tokens.accent }),
+                Text({ text: t('searchSearching'), size: 14, color: tokens.textDim }),
+              ],
+            }),
+          ],
+        });
+      }
+    }
+
+    const data = await searchYoutube(text, 30);
+    if (token !== requestId) return;
+    loading = false;
+    results = data.items;
+    source = data.source;
+    searchCache.set(results);
+    if (!results.length) {
+      headHost.update({ children: [] });
+      resultsHost.update({
+        children: [
+          emptyState(
+            'cloud_off',
+            t('searchFailed'),
+            data.source === 'none' ? t('radioLoadError') : t('searchTryOtherWords'),
+            Button({ text: t('commonRetry'), variant: 'outlined', onPress: () => run(text) }),
+          ),
+        ],
+      });
+      return;
+    }
+    tabId = 'songs';
+    headHost.update({
+      children: [
+        tabsRow(),
+      ],
+    });
+    paintResults();
+  };
+
+  paintChips();
+  if (initial) run(initial);
+  else paintIdle();
+
+  return Column({
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    paddingTop: 16,
+    paddingBottom: 24,
+    gap: 12,
+    children: [searchRow, chipsHost, headHost, resultsHost],
+  });
+};

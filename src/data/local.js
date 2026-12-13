@@ -1,0 +1,138 @@
+// data/local.js — audio files the reader brings in with FilePicker. The
+// metadata goes to the library, the bytes go to IndexedDB, and playback gets a
+// blob URL. A browser that blocks IndexedDB (private mode) still plays the
+// files for this session through the in-memory fallback.
+import { localId } from '../core/format.js';
+
+const DB_NAME = 'dr-music';
+const STORE = 'files';
+const memory = new Map();
+const urls = new Map();
+let dbPromise = null;
+
+const openDb = () => {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve) => {
+    if (typeof indexedDB === 'undefined') {
+      resolve(null);
+      return;
+    }
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => resolve(null);
+  });
+  return dbPromise;
+};
+
+const tx = async(mode, run) => {
+  const db = await openDb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const transaction = db.transaction(STORE, mode);
+      const store = transaction.objectStore(STORE);
+      const request = run(store);
+      request.onsuccess = () => resolve(request.result ?? true);
+      request.onerror = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+};
+
+/** Reads the duration without adding a list entry: metadata only. */
+const probeDuration = (file) => {
+  if (!file || !file.size) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const audio = new Audio();
+    const done = (value) => {
+      URL.revokeObjectURL(url);
+      resolve(value);
+    };
+    const timer = setTimeout(() => done(null), 4000);
+    audio.addEventListener('loadedmetadata', () => {
+      clearTimeout(timer);
+      done(Number.isFinite(audio.duration) ? audio.duration : null);
+    });
+    audio.addEventListener('error', () => {
+      clearTimeout(timer);
+      done(null);
+    });
+    audio.src = url;
+  });
+};
+
+const titleFromName = (name) => {
+  const base = String(name || '').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/_/g, ' ').trim();
+  const split = base.split(/\s+-\s+/);
+  if (split.length >= 2) {
+    return { artist: split[0].trim(), title: split.slice(1).join(' - ').trim() };
+  }
+  return { artist: '', title: base };
+};
+
+export const localFiles = {
+  /** Imports `File` objects; resolves to library-ready tracks. */
+  async addFiles(files) {
+    const list = Array.from(files || []);
+    const tracks = [];
+    for (const file of list) {
+      if (!file) continue;
+      const id = localId(file.name, file.size, file.lastModified);
+      const stored = memory.get(id) || (await tx('readonly', (store) => store.get(id)));
+      const blob = stored?.blob || stored;
+      if (!blob) await tx('readwrite', (store) => store.put({ blob: file, name: file.name }, id));
+      memory.set(id, { blob: file, name: file.name });
+      const guessed = titleFromName(file.name);
+      const duration = await probeDuration(file);
+      tracks.push({
+        id,
+        title: guessed.title || file.name,
+        artist: guessed.artist,
+        duration,
+        source: 'local',
+        size: file.size,
+        localUri: id,
+        thumbnail: null,
+        artUri: null,
+      });
+    }
+    return tracks;
+  },
+
+  /** A blob URL for the player; cached so a replay does not leak URLs. */
+  async urlFor(id) {
+    if (urls.has(id)) return urls.get(id);
+    const entry = memory.get(id) || (await tx('readonly', (store) => store.get(id)));
+    const blob = entry?.blob || entry;
+    if (!blob) return null;
+    if (blob instanceof Blob) memory.set(id, { blob, name: entry?.name || '' });
+    const url = URL.createObjectURL(blob);
+    urls.set(id, url);
+    return url;
+  },
+
+  async remove(id) {
+    const url = urls.get(id);
+    if (url) URL.revokeObjectURL(url);
+    urls.delete (id);
+    memory.delete (id);
+    await tx('readwrite', (store) => store.delete (id));
+  },
+
+  async has(id) {
+    if (memory.has(id)) return true;
+    return Boolean(await tx('readonly', (store) => store.get(id)));
+  },
+
+  /** Stores a blob under a caller-chosen id (a download, not an import). */
+  async put(id, blob, name = '') {
+    memory.set(id, { blob, name });
+    await tx('readwrite', (store) => store.put({ blob, name }, id));
+    return id;
+  },
+};

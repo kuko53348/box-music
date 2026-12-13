@@ -1,0 +1,10 @@
+{
+  "appId": "com.fletbox.dr.music.fletbox",
+  "appName": "dr-music-fletbox",
+  "webDir": "www",
+  "backgroundColor": "#18181b",
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "https"
+  }
+}

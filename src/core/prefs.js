@@ -1,0 +1,56 @@
+// core/prefs.js — the reader's preferences, persisted in localStorage through
+// the framework's own Storage helpers. One object, one emitter.
+import { getData, saveData } from 'flet-box';
+import { createEmitter } from './emitter.js';
+
+const KEY = 'dr.settings.v1';
+
+const DEFAULTS = {
+  lang: null,
+  name: '',
+  onboarded: false,
+  background: 'cover',
+  autoplay: true,
+  engineUrl: 'http://127.0.0.1:8787',
+  volume: 0.9,
+  repeat: 'off',
+  shuffle: false,
+  radioCountry: 'CO',
+  lyricsOnline: true,
+  prefetch: true,
+};
+
+const detectedLang = () => {
+  const raw = (typeof navigator !== 'undefined' && navigator.language) || 'es';
+  const base = raw.slice(0, 2).toLowerCase();
+  return ['es', 'en', 'pt'].includes(base) ? base : 'es';
+};
+
+const stored = getData(KEY) || {};
+let state = { ...DEFAULTS, lang: detectedLang(), ...stored };
+const events = createEmitter();
+
+const persist = () => {
+  saveData(KEY, state);
+};
+
+export const settings = {
+  get() {
+    return state;
+  },
+  set(patch) {
+    state = { ...state, ...patch };
+    persist();
+    events.emit(state);
+    return state;
+  },
+  subscribe: events.subscribe,
+  reset() {
+    state = { ...DEFAULTS, lang: detectedLang() };
+    persist();
+    events.emit(state);
+    return state;
+  },
+};
+
+export const lang = () => state.lang;

@@ -1,0 +1,120 @@
+// screens/artist.js — the artist and album pages opened from a search result:
+// a round (or square) cover, the name, how many songs, and the list. The rows
+// come from the last search page; the library supplies anything of that artist
+// the reader already owns.
+import { Container, Row, Column, Text, Icon, goBack, useParams } from 'flet-box';
+import { tokens } from '../database/themes.js';
+import { t } from '../core/i18n.js';
+import { countText, artistLabel } from '../core/format.js';
+import { library } from '../data/library.js';
+import { searchCache } from '../data/searchCache.js';
+import { player } from '../data/player.js';
+import { trackTile, coverArt, emptyState, iconButton } from '../ui/components.js';
+import { trackMenu } from '../ui/trackMenu.js';
+
+const roundButton = (icon, label, onPress, options = {}) =>
+  Container({
+    width: 44,
+    height: 44,
+    borderRadius: 999,
+    bgColor: options.filled ? tokens.accent : tokens.surface2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+    'aria-label': label,
+    onPress,
+    children: [Icon({ name: icon, size: 24, color: options.filled ? tokens.accentInk : tokens.text })],
+  });
+
+const playRows = (tracks) =>
+  tracks.map((track, index) =>
+    trackTile(track, {
+      onPress: () => player.playQueue(tracks, index, 'songs'),
+      onMenu: () => trackMenu(track),
+      owned: library.isDownloaded(track.id) || track.source === 'local',
+      subtitle: `${artistLabel(track.artist)}${track.album ? ` · ${track.album}` : ''}`,
+    }),
+  );
+
+const detail = ({ title, subtitle, cover, tracks, shape }) => {
+  const playAll = () => tracks.length && player.playQueue(tracks, 0, 'songs');
+  return Column({
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    paddingBottom: 24,
+    children: [
+      Row({
+        width: '100%',
+        gap: 8,
+        paddingTop: 8,
+        paddingLeft: 8,
+        paddingRight: 16,
+        alignItems: 'center',
+        children: [iconButton('arrow_back', t('commonClose'), () => goBack())],
+      }),
+      Column({
+        width: '100%',
+        gap: 16,
+        paddingTop: 16,
+        paddingBottom: 16,
+        paddingLeft: 16,
+        paddingRight: 16,
+        alignItems: 'center',
+        children: [
+          Container({ width: 140, height: 140, borderRadius: shape, overflow: 'hidden', children: [coverArt(cover, 140, shape)] }),
+          Column({
+            gap: 4,
+            alignItems: 'center',
+            children: [
+              Text({ text: title, size: 24, weight: '700', color: tokens.text, align: 'center', lineClamp: 2 }),
+              Text({ text: subtitle, size: 14, color: tokens.textDim, align: 'center' }),
+            ],
+          }),
+          Row({
+            gap: 12,
+            children: [
+              roundButton('play_arrow', t('homePlayAll'), playAll, { filled: true }),
+              roundButton('shuffle', t('commonShuffle'), () => {
+                if (tracks.length) player.playQueue([...tracks].sort(() => Math.random() - 0.5), 0, 'songs');
+              }),
+            ],
+          }),
+        ],
+      }),
+      ...(tracks.length
+        ? playRows(tracks)
+        : [emptyState('search_off', t('searchNoResults'), t('searchTryOtherWords'))]),
+    ],
+  });
+};
+
+export const ArtistScreen = () => {
+  const params = useParams() || {};
+  const name = decodeURIComponent(String(params.name || ''));
+  const cached = searchCache.get().filter((track) => String(track.artist || '') === name);
+  const owned = library.known().filter((track) => String(track.artist || '') === name);
+  const seen = new Set();
+  const tracks = [...cached, ...owned].filter((track) => track && seen.add(track.id));
+  return detail({
+    title: name || t('commonUnknownArtist'),
+    subtitle: countText(tracks.length),
+    cover: tracks[0] || null,
+    tracks,
+    shape: 999,
+  });
+};
+
+export const AlbumScreen = () => {
+  const params = useParams() || {};
+  const name = decodeURIComponent(String(params.name || ''));
+  const tracks = searchCache.get().filter((track) => String(track.album || '') === name);
+  const subtitle = tracks.length ? artistLabel(tracks[0].artist) : '';
+  return detail({
+    title: name,
+    subtitle: tracks.length ? `${subtitle} · ${countText(tracks.length)}` : t('commonSongCount', { count: 0 }),
+    cover: tracks[0] || null,
+    tracks,
+    shape: 12,
+  });
+};

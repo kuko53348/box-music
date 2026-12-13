@@ -1,0 +1,8 @@
+# Memory index
+
+Persistent notes for the AI agent working on `dr-music-fletbox`. One line per entry.
+Read this at the start of every session; open the files it points at.
+
+- [Current status](notes/current-status.md) — what is built now, what is verified, what is next: the handover between AIs
+- [Project baseline](notes/baseline.md) — template, flet-box version, verified commands
+- [Image onError gets the Event](notes/image-onerror-event.md) — hide a broken `<img>` via `event.currentTarget`, never `img.update()`

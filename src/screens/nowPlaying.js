@@ -1,0 +1,387 @@
+// screens/nowPlaying.js — the full player: artwork, title, seek bar, the five
+// transport controls and the four actions under them. A radio station gets the
+// live variant (no seek bar, station info). The queue and the sleep timer are
+// sheets over this screen.
+import { Container, Row, Column, Text, Icon, Slider, BottomSheet, goTo, goBack } from 'flet-box';
+import { tokens } from '../database/themes.js';
+import { t } from '../core/i18n.js';
+import { formatDuration, artistLabel, cleanTitle } from '../core/format.js';
+import { library } from '../data/library.js';
+import { radioPlace } from '../data/radio.js';
+import { downloads } from '../data/downloads.js';
+import { player } from '../data/player.js';
+import { coverArt, iconButton, emptyState, toast } from '../ui/components.js';
+import { addToPlaylistSheet } from '../ui/sheets.js';
+import { trackMenu } from '../ui/trackMenu.js';
+
+const round = (icon, label, onPress, options = {}) => {
+  const { size = 48, bg = 'transparent', color = tokens.text, iconSize = 28 } = options;
+  return Container({
+    width: size,
+    height: size,
+    minWidth: size,
+    borderRadius: 999,
+    bgColor: bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+    'aria-label': label,
+    onPress,
+    children: [Icon({ name: icon, size: iconSize, color })],
+  });
+};
+
+const sleepSheet = () => {
+  const state = player.get();
+  const options = [
+    { minutes: 5 },
+    { minutes: 15 },
+    { minutes: 30 },
+    { minutes: 60 },
+  ];
+  const row = (icon, label, onPress, active) =>
+    Row({
+      width: '100%',
+      gap: 12,
+      padding: 16,
+      alignItems: 'center',
+      cursor: 'pointer',
+      onPress,
+      children: [
+        Icon({ name: icon, size: 22, color: active ? tokens.accent : tokens.textDim }),
+        Text({ text: label, size: 16, color: active ? tokens.accent : tokens.text, flex: 1 }),
+        active ? Icon({ name: 'check', size: 20, color: tokens.accent }) : null,
+      ].filter(Boolean),
+    });
+  const sheet = BottomSheet({
+    title: t('sleepTitle'),
+    backgroundColor: tokens.surface,
+    content: Column({
+      width: '100%',
+      children: [
+        Text({ text: t('sleepSubtitle'), size: 12, color: tokens.textDim, paddingLeft: 16, paddingRight: 16, paddingBottom: 8, lineHeight: 1.4 }),
+        ...options.map((option) =>
+          row(
+            'schedule',
+            t('sleepMinutes', { count: option.minutes }),
+            () => {
+              player.setSleep(option.minutes);
+              toast(t('sleepPausesIn', { minutes: option.minutes }), 'success');
+              sheet.close();
+            },
+            state.sleepUntil > 0 && Math.round((state.sleepUntil - Date.now()) / 60000) === option.minutes,
+          ),
+        ),
+        row(
+          'music_note',
+          t('sleepEndOfTrack'),
+          () => {
+            player.setSleepEnd();
+            toast(t('sleepPausesAtEnd'), 'success');
+            sheet.close();
+          },
+          state.sleepAtEnd,
+        ),
+        state.sleepUntil || state.sleepAtEnd
+          ? row('timer_off', t('sleepTurnOff'), () => {
+              player.clearSleep();
+              toast(t('sleepOff'), 'normal');
+              sheet.close();
+            }, false)
+          : null,
+      ].filter(Boolean),
+    }),
+  });
+  sheet.open();
+  return sheet;
+};
+
+const queueSheet = (paintAll) => {
+  const state = player.get();
+  const host = Column({ width: '100%', gap: 4 });
+  const sheet = BottomSheet({
+    title: t('queueTitle'),
+    backgroundColor: tokens.surface,
+    content: host,
+  });
+  const paint = () => {
+    const current = player.get();
+    host.update({
+      children: current.queue.map((track, index) =>
+        Row({
+          width: '100%',
+          gap: 12,
+          paddingTop: 8,
+          paddingBottom: 8,
+          paddingLeft: 16,
+          paddingRight: 8,
+          alignItems: 'center',
+          bgColor: index === current.index ? tokens.accentSoft : 'transparent',
+          cursor: 'pointer',
+          onPress: () => player.playIndex(index),
+          children: [
+            coverArt(track, 40, 8),
+            Column({
+              flex: 1,
+              gap: 4,
+              children: [
+                Text({ text: cleanTitle(track.title), size: 16, weight: '600', color: index === current.index ? tokens.accent : tokens.text, lineClamp: 1 }),
+                Text({ text: artistLabel(track.artist), size: 12, color: tokens.textDim, lineClamp: 1 }),
+              ],
+            }),
+            iconButton('close', t('playlistRemoveGenre'), () => {
+              player.removeFromQueue(index);
+              paint();
+              paintAll();
+            }),
+          ],
+        }),
+      ),
+    });
+  };
+  paint();
+  sheet.open();
+  return sheet;
+};
+
+export const NowPlayingScreen = () => {
+  const state = player.get();
+  const track = state.current;
+
+  if (!track) {
+    return Column({
+      width: '100%',
+      maxWidth: 640,
+      alignSelf: 'center',
+      children: [emptyState('music_note', t('karaokeNothingPlaying'), null, round('arrow_back', t('commonClose'), () => goTo('/'), { bg: tokens.surface2 }))],
+    });
+  }
+
+  const radio = track.source === 'radio';
+  let dragging = null;
+
+  const kindLabel = Text({ text: radio ? t('radioLive').toUpperCase() : t('playNowPlayingUpper'), size: 12, weight: '700', letterSpacing: 1.4, color: tokens.textDim, align: 'center', flex: 1 });
+  const coverHost = Container({ width: '100%', alignItems: 'center' });
+  const title = Text({ text: cleanTitle(track.title), size: 24, weight: '700', color: tokens.text, lineClamp: 2, flex: 1 });
+  const subtitle = Text({
+    text: radio ? radioPlace(track.station) : artistLabel(track.artist),
+    size: 16,
+    color: tokens.textDim,
+    lineClamp: 2,
+  });
+  const timeNow = Text({ text: '0:00', size: 12, color: tokens.textFaint });
+  const timeTotal = Text({ text: formatDuration(track.duration || 0), size: 12, color: tokens.textFaint });
+  const sliderHost = Container({ width: '100%', height: 32 });
+
+  const likePaint = (button) => {
+    const liked = radio ? library.isStationFavorite(track.station?.uuid) : library.isLiked(track.id);
+    button.update({ children: [Icon({ name: liked ? 'favorite' : 'favorite_border', size: 26, color: liked ? tokens.like : tokens.textDim })] });
+  };
+
+  const like = Container({
+    width: 44,
+    height: 44,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+    'aria-label': t('playerLike'),
+    onPress: () => {
+      if (radio) library.toggleStation(track.station);
+      else library.toggleLike(track);
+      likePaint(like);
+    },
+    children: [Icon({ name: 'favorite_border', size: 26, color: tokens.textDim })],
+  });
+
+  const shuffle = round('shuffle', t('commonShuffle'), () => {
+    const on = player.toggleShuffle();
+    shuffle.update({ children: [Icon({ name: 'shuffle', size: 26, color: on ? tokens.accent : tokens.textDim })] });
+  }, { color: tokens.textDim });
+
+  const playButton = round('pause', t('playPause'), () => player.toggle(), { size: 64, bg: tokens.text, color: tokens.background, iconSize: 34 });
+
+  const repeat = round('repeat', 'repeat', () => {
+    const mode = player.cycleRepeat();
+    repeat.update({ children: [Icon({ name: mode === 'one' ? 'repeat_one' : 'repeat', size: 26, color: mode === 'off' ? tokens.textDim : tokens.accent })] });
+  }, { color: tokens.textDim });
+
+  const sleepButton = round('bedtime', t('sleepTitle'), () => sleepSheet(), { color: tokens.textDim, size: 40, iconSize: 22 });
+  const queueButton = round('queue_music', t('queueTitle'), () => queueSheet(() => {}), { color: tokens.textDim, size: 40, iconSize: 22 });
+
+  const downloadLabel = Text({ text: '', size: 12, color: tokens.textDim, align: 'center' });
+  const downloadIcon = Icon({ name: 'download', size: 22, color: tokens.textDim });
+  const downloadButton = Column({
+    gap: 4,
+    width: 72,
+    alignItems: 'center',
+    cursor: 'pointer',
+    onPress: () => {
+      if (downloads.isDownloaded(track.id)) {
+        downloads.remove(track).then(() => paint());
+        return;
+      }
+      const task = downloads.task(track.id);
+      if (task) {
+        downloads.cancel(track.id);
+        paint();
+        return;
+      }
+      downloads.start(track).then((started) => {
+        if (started) toast(t('trackDownloading', { title: track.title }), 'success');
+        paint();
+      });
+    },
+    children: [downloadIcon, downloadLabel],
+  });
+
+  const action = (icon, label, onPress) =>
+    Column({
+      gap: 4,
+      width: 72,
+      alignItems: 'center',
+      cursor: 'pointer',
+      onPress,
+      children: [Icon({ name: icon, size: 22, color: tokens.textDim }), Text({ text: label, size: 12, color: tokens.textDim, align: 'center', lineClamp: 1 })],
+    });
+
+  const actions = Row({
+    width: '100%',
+    justifyContent: 'space-between',
+    paddingLeft: 24,
+    paddingRight: 24,
+    children: [
+      radio ? action('favorite', t('radioFavorites'), () => {
+        library.toggleStation(track.station);
+        likePaint(like);
+      }) : downloadButton,
+      action('playlist_add', t('trackAddToPlaylist'), () => addToPlaylistSheet(track)),
+      action('lyrics', t('lyricsTitle'), () => goTo('/letra')),
+      action('more_horiz', t('trackMoreOptions'), () => trackMenu(track)),
+    ],
+  });
+
+  const paint = () => {
+    const snapshot = player.get();
+    const current = snapshot.current;
+    if (!current) return;
+    if (current.id !== track.id) {
+      goTo('/reproduciendo');
+      return;
+    }
+    const total = Math.max(1, snapshot.duration || current.duration || 0);
+    const position = dragging ?? snapshot.time;
+    title.update({ text: cleanTitle(current.title) });
+    subtitle.update({ text: radio ? radioPlace(current.station) : artistLabel(current.artist) });
+    timeNow.update({ text: formatDuration(Math.round(position)) });
+    timeTotal.update({ text: formatDuration(Math.round(total)) });
+    if (!radio) {
+      sliderHost.update({
+        children: [
+          Slider({
+            value: Math.min(100, (position / total) * 100),
+            min: 0,
+            max: 100,
+            step: 0.1,
+            width: '100%',
+            color: tokens.accent,
+            trackColor: tokens.surface3,
+            thumbColor: tokens.white,
+            thumbSize: 12,
+            onChanged: (value) => {
+              dragging = (value / 100) * total;
+              timeNow.update({ text: formatDuration(Math.round(dragging)) });
+            },
+            onChangeEnd: (value) => {
+              player.seek((value / 100) * total);
+              dragging = null;
+            },
+          }),
+        ],
+      });
+    }
+    playButton.update({ children: [Icon({ name: snapshot.playing ? 'pause' : 'play_arrow', size: 34, color: tokens.background })] });
+    shuffle.update({ children: [Icon({ name: 'shuffle', size: 26, color: snapshot.shuffle ? tokens.accent : tokens.textDim })] });
+    repeat.update({ children: [Icon({ name: snapshot.repeat === 'one' ? 'repeat_one' : 'repeat', size: 26, color: snapshot.repeat === 'off' ? tokens.textDim : tokens.accent })] });
+    likePaint(like);
+    const saved = downloads.isDownloaded(current.id);
+    const task = downloads.task(current.id);
+    downloadLabel.update({
+      text: task ? (task.status === 'queued' ? t('dlQueued') : t('dlProgress', { percent: task.progress })) : saved ? t('trackDownloaded') : t('trackDownload'),
+      color: saved ? tokens.accent : tokens.textDim,
+    });
+    downloadIcon.update({ name: saved ? 'check_circle' : task ? 'downloading' : 'download', color: saved ? tokens.accent : tokens.textDim });
+  };
+
+  const cover = coverArt(track, 296, 12);
+  coverHost.update({
+    children: [
+      Container({
+        width: '100%',
+        maxWidth: 340,
+        paddingLeft: 12,
+        paddingRight: 12,
+        children: [
+          Container({ width: '100%', borderRadius: 12, overflow: 'hidden', children: [cover] }),
+        ],
+      }),
+    ],
+  });
+
+  paint();
+  const unsubscribe = player.subscribe(paint);
+  const host = Column({
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    paddingTop: 8,
+    paddingBottom: 16,
+    gap: 12,
+    children: [
+      Row({
+        width: '100%',
+        gap: 4,
+        paddingLeft: 8,
+        paddingRight: 8,
+        alignItems: 'center',
+        children: [
+          round('keyboard_arrow_down', t('commonClose'), () => goBack(), { color: tokens.text, size: 40 }),
+          kindLabel,
+          sleepButton,
+          queueButton,
+        ],
+      }),
+      Container({ height: 8 }),
+      coverHost,
+      Container({
+        width: '100%',
+        gap: 8,
+        paddingLeft: 16,
+        paddingRight: 16,
+        children: [
+          Row({
+            width: '100%',
+            gap: 8,
+            alignItems: 'flex-start',
+            children: [Column({ flex: 1, gap: 4, children: [title, subtitle] }), like],
+          }),
+          radio ? null : sliderHost,
+          radio
+            ? Row({ width: '100%', gap: 8, alignItems: 'center', children: [Icon({ name: 'sensors', size: 16, color: tokens.accent }), Text({ text: t('radioPlaying'), size: 12, color: tokens.accent })] })
+            : Row({ width: '100%', justifyContent: 'space-between', children: [timeNow, timeTotal] }),
+        ].filter(Boolean),
+      }),
+      Row({
+        width: '100%',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingLeft: 16,
+        paddingRight: 16,
+        children: [shuffle, round('skip_previous', t('playPrevious'), () => player.prev(), { color: tokens.text, size: 56, iconSize: 30 }), playButton, round('skip_next', t('playNext'), () => player.next(), { color: tokens.text, size: 56, iconSize: 30 }), repeat],
+      }),
+      actions,
+    ],
+  });
+  host.onUnmount(() => unsubscribe());
+  return host;
+};
