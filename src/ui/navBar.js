@@ -352,7 +352,7 @@ export const brandHeader = () =>
     gap: 12,
     paddingLeft: 16,
     alignItems: 'center',
-    children: [brandLogo(), Text({ text: 'DR Music', size: 18, weight: '700', color: tokens.text, lineClamp: 1 })],
+    children: [brandLogo(), Text({ text: 'Box Music', size: 18, weight: '700', color: tokens.text, lineClamp: 1 })],
   });
 
 /** The compact header: the same logo, nothing else. */

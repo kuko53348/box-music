@@ -14,11 +14,18 @@ const DEFAULTS = {
   background: 'cover',
   autoplay: true,
   engineUrl: 'http://127.0.0.1:8787',
+  // Public Invidious instance used when the engine is not reachable. It is a
+  // server doing the extraction, so a saturated instance breaks search: this
+  // stays configurable instead of baked into the code.
+  invidiousUrl: 'https://yt.chocolatemoo53.com',
   volume: 0.9,
   repeat: 'off',
   shuffle: false,
   radioCountry: 'CO',
   lyricsOnline: true,
+  // Music only: never load YouTube's video embed; playback then depends on an
+  // audio extractor (NewPipe in the APK, the engine or Invidious in the web).
+  audioOnly: false,
   prefetch: true,
   autoGenres: true,
   // Icon pack: filled (default) | rounded | rounded-medium | outlined | sharp.

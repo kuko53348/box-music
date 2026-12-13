@@ -7,8 +7,9 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        // A local plugin: it ships in this app, not in a Capacitor package.
-        registerPlugin(YtDlpPlugin.class);
+        // Local plugins: they ship in this app, not in a Capacitor package.
+        registerPlugin(NewPipePlugin.class);
+        registerPlugin(MediaLibraryPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

@@ -1,19 +1,36 @@
 <p align="center">
-  <img src="assets/icon.svg" width="96" height="96" alt="DR Music Free">
+  <img src="assets/icon.svg" width="96" height="96" alt="Box Music">
 </p>
 
-<h1 align="center">DR Music Free · FletBox</h1>
+<h1 align="center">Box Music · FletBox</h1>
 
 <p align="center">
-  Repositorio: <a href="https://github.com/kuko53348/dr-music-fletbox">kuko53348/dr-music-fletbox</a><br>
+  Repositorio: <a href="https://github.com/kuko53348/box-music">kuko53348/box-music</a><br>
   Fork de <a href="https://github.com/codigodan/dr-music-android">codigodan/dr-music-android</a>
 </p>
 
-DR Music Free es un reproductor de música gratuito, sin anuncios y de código
-abierto. Esta versión es el **port a [FletBox](https://github.com/kuko53348/dr-music-fletbox)**
+Box Music es un reproductor de música gratuito, sin anuncios y de código
+abierto. Esta versión es el **port a [FletBox](https://github.com/kuko53348/flet-box)**
 del APK original en Flutter: mismo diseño, mismas pantallas y mismas funciones,
 pero en JavaScript vanilla sobre FletBox (cero dependencias de UI, sin build
 step de framework).
+
+## Capturas
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/img/home.webp" alt="Inicio" width="480"><br><sub>Inicio</sub></td>
+    <td align="center"><img src="docs/img/now-playing.webp" alt="Reproduciendo" width="480"><br><sub>Reproduciendo</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/library.webp" alt="Biblioteca" width="480"><br><sub>Biblioteca</sub></td>
+    <td align="center"><img src="docs/img/radio.webp" alt="Radio" width="480"><br><sub>Radio en vivo</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/search.webp" alt="Buscar" width="480"><br><sub>Buscar</sub></td>
+    <td align="center"><img src="docs/img/settings.webp" alt="Ajustes" width="480"><br><sub>Ajustes</sub></td>
+  </tr>
+</table>
 
 ## Funcionalidades
 
@@ -35,20 +52,12 @@ step de framework).
 
 ## Stack
 
-- [FletBox](https://github.com/kuko53348/dr-music-fletbox): framework de UI
+- [FletBox](https://github.com/kuko53348/flet-box): framework de UI
   declarativo en JavaScript vanilla.
 - Sidecar local en Node (`scripts/engine.mjs`, yt-dlp) para YouTube, con
   Invidious como respaldo.
 - `radio-browser.info` para radio y `lrclib.net` para letras.
 - IndexedDB para archivos locales y descargas.
-
-## Limitaciones en el APK
-
-El motor de YouTube (yt-dlp) es un sidecar de Node: corre en el navegador de
-escritorio (`npm run dev`) pero no dentro del APK. En el APK la app usa la
-fuente pública de respaldo para buscar y **las descargas no están disponibles**
-hasta que exista un puente nativo de yt-dlp (plugin de Capacitor) con su
-actualización tipo OTA, como hace la app Flutter original con youtubedl-android.
 
 ## Cómo correr
 
@@ -66,6 +75,27 @@ npm run ui       # gate de UI limpia: tokens, escala, tap targets, contraste
 npm run build    # bundle estático en www/
 ```
 
+## Build nativo
+
+```bash
+flet-box build android            # APK debug
+flet-box build android --release  # APK release sin firmar (~9 MB)
+flet-box build ios                # app de simulador (macOS + Xcode)
+```
+
+El APK se compila **sin el stack nativo de yt-dlp** (Python + FFmpeg + QuickJS),
+que lo llevaba a ~200 MB. Las descargas usan el motor local por HTTP o la
+fuente pública de respaldo; la reproducción de archivos locales no depende de
+eso. Las fuentes del puente nativo quedan en `native/android/` por si se
+quiere reinstalar (ver su README).
+
+## Limitaciones en el APK
+
+El motor de YouTube (yt-dlp) es un sidecar de Node: corre en el navegador de
+escritorio (`npm run dev`) o en tu computadora, no dentro del APK. En el APK la
+app usa la fuente pública de respaldo para buscar y las descargas necesitan ese
+motor accesible por red.
+
 ## Comunidad
 
 - Grupo de WhatsApp: https://chat.whatsapp.com/Jqo7fxMOXXj5bcXpVd8SIE
@@ -75,7 +105,7 @@ npm run build    # bundle estático en www/
 - **Código Dan** ([codigodan](https://github.com/codigodan)): creador de
   DR Music Android, la app Flutter original y todo su diseño.
 - **kuko53348** ([kuko53348](https://github.com/kuko53348)): fork y port a
-  FletBox (`dr-music-fletbox`), mantenimiento de esta versión web.
+  FletBox (`box-music`), mantenimiento de esta versión web.
 
 ## Licencia
 

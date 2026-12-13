@@ -1,5 +1,5 @@
 // scripts/check-app.mjs
-// Anti-hallucination gate for dr-music-fletbox: every widget, prop and import in src/
+// Anti-hallucination gate for box-music: every widget, prop and import in src/
 // is checked against the flet-box package that is actually installed.
 //
 //   npm run check                    scan src/

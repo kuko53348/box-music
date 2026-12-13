@@ -1,6 +1,6 @@
 # AGENTS.md
 
-**App:** `dr-music-fletbox` · **Template:** `blank` · **flet-box@1.1.6**
+**App:** `box-music` · **Template:** `blank` · **flet-box@1.1.6**
 FletBox is a vanilla-JS UI framework: ESM only, zero runtime dependencies,
 fully offline. There is no build step to learn and no compiler to blame.
 

@@ -1,6 +1,6 @@
 # Memory index
 
-Persistent notes for the AI agent working on `dr-music-fletbox`. One line per entry.
+Persistent notes for the AI agent working on `box-music`. One line per entry.
 Read this at the start of every session; open the files it points at.
 
 - [Current status](notes/current-status.md) — what is built now, what is verified, what is next: the handover between AIs

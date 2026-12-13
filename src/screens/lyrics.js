@@ -1,7 +1,7 @@
 // screens/lyrics.js — the lyric screen of the Android app: the playing track in
 // the header, the lines large and dim with the one being sung in white, the
 // LRCLIB credit, and the transport bar. Karaoke is the same lines, bigger.
-import { Container, Row, Column, Text, Icon, ProgressBar, goTo, goBack } from 'flet-box';
+import { Container, Row, Column, Text, Icon, ProgressBar, goTo, goBack, replace } from 'flet-box';
 import { tokens } from '../database/themes.js';
 import { t } from '../core/i18n.js';
 import { leaveScreen } from '../core/navigation.js';
@@ -34,7 +34,7 @@ const headerBar = (track, options = {}) => {
           Text({ text: artistLabel(track.artist), size: 12, color: tokens.textDim, lineClamp: 1 }),
         ],
       }),
-      iconButton(karaoke ? 'lyrics' : 'mic_external_on', karaoke ? t('lyricsTitle') : t('karaokeMode'), () => (karaoke ? goTo('/letra') : goTo('/karaoke')), { color: tokens.text }),
+      iconButton(karaoke ? 'lyrics' : 'mic_external_on', karaoke ? t('lyricsTitle') : t('karaokeMode'), () => (karaoke ? replace('/letra') : replace('/karaoke')), { color: tokens.text }),
       iconButton('more_vert', t('trackMoreOptions'), () => trackMenu(track)),
     ],
   });
@@ -273,23 +273,72 @@ const sungProgress = (lines, index, time) => {
  */
 const karaokeStage = (track, onTap) => {
   const dots = Array.from({ length: 3 }, () => Container({ width: 16, height: 16, borderRadius: 999, bgColor: tokens.accentSoft }));
-  const current = Text({
-    text: '',
-    size: 40,
-    weight: '800',
-    color: tokens.text,
-    align: 'center',
-    lineHeight: 1.15,
-    letterSpacing: -0.3,
-    lineClamp: 4,
-    // The sung part is the gradient: the ink itself is transparent, so the
-    // background (clipped to the text) is what the reader sees.
-    backgroundClip: 'text',
-    textFillColor: 'transparent',
-    // bgImage (background-image), not gradient: the `background` shorthand
-    // resets background-clip to border-box and the text would vanish.
-    bgImage: `linear-gradient(90deg, ${tokens.accent} 0%, ${tokens.accent} 100%)`,
+  // The sung part is painted word by word instead of as one gradient over the
+  // whole paragraph: a line that wraps would otherwise light both rows at once,
+  // because a single gradient spans the element box, not each visual line.
+  // A block box with inline word spans wraps like real text (Container has no
+  // flexWrap), and each span fills on its own share of the line.
+  const current = Container({
+    width: '100%',
+    display: 'block',
+    textAlign: 'center',
   });
+  let wordSpans = [];
+  let wordLine = null;
+  let singleKey = null;
+  const wordGradient = (percent) => `linear-gradient(90deg, ${tokens.white} ${percent}%, ${tokens.textDim} ${percent}%)`;
+
+  /** One Text per word, so a wrapped line fills in reading order. */
+  const showLine = (line) => {
+    singleKey = null;
+    wordLine = line.text;
+    wordSpans = [];
+    const children = [];
+    // Word timing when the lyrics carry it; otherwise the words are split here
+    // and the fill is estimated from the line's character count.
+    const words = Array.isArray(line.words) && line.words.length
+      ? line.words.map((word) => ({ text: word.text, from: word.start, to: word.end }))
+      : line.text.split(/\s+/).filter(Boolean).map((part, i, all) => ({ text: `${part}${i < all.length - 1 ? ' ' : ''}`, from: null, to: null }));
+    let at = 0;
+    for (const word of words) {
+      const el = Text({
+        text: word.text,
+        size: 40,
+        weight: '800',
+        lineHeight: 1.15,
+        letterSpacing: -0.3,
+        color: tokens.text,
+        // The ink is transparent: the clipped background is what the reader sees.
+        backgroundClip: 'text',
+        textFillColor: 'transparent',
+        bgImage: wordGradient(0),
+      });
+      const length = word.text.trim().length;
+      wordSpans.push({ el, start: at, end: at + length, from: word.from, to: word.to });
+      children.push(el);
+      at += length + 1;
+    }
+    current.update({ children });
+  };
+
+  const fillLine = (time, percent) => {
+    const sung = (percent / 100) * Math.max(1, wordLine ? wordLine.length : 1);
+    for (const word of wordSpans) {
+      const local = word.from != null && word.to != null && word.to > word.from
+        ? (time - word.from) / (word.to - word.from)
+        : (sung - word.start) / Math.max(1, word.end - word.start);
+      word.el.update({ bgImage: wordGradient(Math.round(Math.max(0, Math.min(1, local)) * 100)) });
+    }
+  };
+
+  const showSingle = (text, size, color) => {
+    const key = `${size}:${color}:${text}`;
+    if (key === singleKey) return;
+    singleKey = key;
+    wordSpans = [];
+    wordLine = null;
+    current.update({ children: [Text({ text, size, weight: '800', lineHeight: 1.15, color, align: 'center' })] });
+  };
   const next = Text({ text: '', size: 24, weight: '700', color: tokens.textDim, align: 'center', lineHeight: 1.2, lineClamp: 3 });
 
   // The blurred artwork backdrop of the Android screen: the cover as a
@@ -336,11 +385,11 @@ const karaokeStage = (track, onTap) => {
     if (!data) return;
     if (data.status !== 'synced') {
       dots.forEach((dot) => dot.update({ bgColor: tokens.accentSoft }));
-      current.update({
-        text: data.status === 'plain' ? data.plain : data.status === 'instrumental' ? t('lyricsInstrumental') : t('lyricsNone'),
-        size: 24,
-        bgImage: `linear-gradient(90deg, ${tokens.textDim} 0%, ${tokens.textDim} 100%)`,
-      });
+      showSingle(
+        data.status === 'plain' ? data.plain : data.status === 'instrumental' ? t('lyricsInstrumental') : t('lyricsNone'),
+        24,
+        tokens.textDim,
+      );
       next.update({ text: '' });
       return;
     }
@@ -354,18 +403,15 @@ const karaokeStage = (track, onTap) => {
     if (singing) {
       const percent = Math.round(sungProgress(lines, index, time) * 100);
       if (force || index !== lastIndex || percent !== lastPercent) {
+        if (index !== lastIndex || wordLine !== line.text) showLine(line);
         lastIndex = index;
         lastPercent = percent;
-        current.update({
-          text: line.text,
-          size: 40,
-          bgImage: `linear-gradient(90deg, ${tokens.white} ${percent}%, ${tokens.textDim} ${percent}%)`,
-        });
+        fillLine(time, percent);
       }
     } else {
       lastPercent = -1;
       lastIndex = -1;
-      current.update({ text: '♪', size: 40, bgImage: `linear-gradient(90deg, ${tokens.accent} 0%, ${tokens.accent} 100%)` });
+      showSingle('♪', 40, tokens.accent);
     }
     next.update({ text: following ? following.text : '' });
     let left = 0;
@@ -407,7 +453,7 @@ const karaokeStage = (track, onTap) => {
 export const KaraokeScreen = () => {
   const track = player.get().current;
   if (!track) return noSong();
-  const top = Container({ width: '100%', children: [headerBar(track, { karaoke: true, onClose: () => goTo('/letra') })] });
+  const top = Container({ width: '100%', children: [headerBar(track, { karaoke: true, onClose: () => replace('/letra') })] });
   const bottom = Container({ width: '100%', children: [transport()] });
   let hideTimer = null;
   const hide = () => {

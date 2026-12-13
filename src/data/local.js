@@ -3,6 +3,7 @@
 // blob URL. A browser that blocks IndexedDB (private mode) still plays the
 // files for this session through the in-memory fallback.
 import { localId } from '../core/format.js';
+import { fileSrc } from './native.js';
 
 const DB_NAME = 'dr-music';
 const STORE = 'files';
@@ -106,6 +107,9 @@ export const localFiles = {
 
   /** A blob URL for the player; cached so a replay does not leak URLs. */
   async urlFor(id) {
+    // A MediaStore URI (the device's own music) has no blob here: the WebView
+    // plays it through Capacitor's content:// server.
+    if (String(id).startsWith('content://')) return fileSrc(id);
     if (urls.has(id)) return urls.get(id);
     const entry = memory.get(id) || (await tx('readonly', (store) => store.get(id)));
     const blob = entry?.blob || entry;

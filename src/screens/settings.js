@@ -455,6 +455,14 @@ export const SettingsScreen = () => {
     children: [
       Text({ text: t('setYtUpdate'), size: 16, weight: '700', color: tokens.text }),
       engineHost,
+      settingRow('cloud', t('setInvidiousTitle'), settings.get().invidiousUrl || '', null, () =>
+        promptName({
+          title: t('setInvidiousTitle'),
+          initial: settings.get().invidiousUrl || '',
+          hint: t('setInvidiousHint'),
+          onDone: (value) => settings.set({ invidiousUrl: String(value || '').trim() }),
+        }),
+      ),
       Button({ text: t('setYtUpdate'), icon: 'refresh', variant: 'filled', bgColor: tokens.accent, textColor: tokens.accentInk, onPress: updateEngine }),
     ],
   });
@@ -490,6 +498,7 @@ export const SettingsScreen = () => {
       groupLabel(t('setHeaderLyrics')),
       rowSwitch('tags', t('setAutoGenresTitle'), t('setAutoGenresSubtitle'), settings.get().autoGenres, (value) => settings.set({ autoGenres: value })),
       rowSwitch('mic', t('setLyricsTitle'), t('setLyricsSubtitle'), settings.get().lyricsOnline, (value) => settings.set({ lyricsOnline: value })),
+      rowSwitch('music_note', t('setAudioOnlyTitle'), t('setAudioOnlySubtitle'), settings.get().audioOnly, (value) => settings.set({ audioOnly: value })),
       groupLabel(t('setHeaderPersonal')),
       nameRow(),
       settingRow('palette', t('setBackgroundTitle'), backgroundLabel(settings.get().background), null, () => backgroundSheet()),
@@ -617,18 +626,18 @@ export const AboutScreen = () => {
         gap: 12,
         alignItems: 'center',
         children: [
-          Image({ src: './src/assets/icon-192.png', alt: 'DR Music Free', width: 72, height: 72, borderRadius: 16 }),
-          Text({ text: 'DR Music Free', size: 24, weight: '700', color: tokens.text }),
+          Image({ src: './src/assets/icon-192.png', alt: 'Box Music', width: 72, height: 72, borderRadius: 16 }),
+          Text({ text: 'Box Music', size: 24, weight: '700', color: tokens.text }),
           Text({ text: t('aboutVersion', { version: APP_VERSION }), size: 14, color: tokens.textDim }),
           Text({ text: t('aboutMadeBy'), size: 14, color: tokens.textDim, align: 'center', lineHeight: 1.5 }),
           Row({
             gap: 8,
             alignItems: 'center',
             cursor: 'pointer',
-            onPress: () => window.open('https://github.com/kuko53348/dr-music-fletbox', '_blank'),
+            onPress: () => window.open('https://github.com/kuko53348/box-music', '_blank'),
             children: [
               Icon({ name: 'code', size: 18, color: tokens.accent }),
-              Text({ text: 'kuko53348 · dr-music-fletbox', size: 14, weight: '600', color: tokens.accent }),
+              Text({ text: 'kuko53348 · box-music', size: 14, weight: '600', color: tokens.accent }),
             ],
           }),
           Text({ text: 'FletBox port · fork of codigodan/dr-music-android', size: 12, color: tokens.textFaint, align: 'center' }),
@@ -686,7 +695,7 @@ export const AboutScreen = () => {
             text: t('aboutCode'),
             size: 14,
             color: tokens.accent,
-            onPress: () => window.open('https://github.com/kuko53348/dr-music-fletbox', '_blank'),
+            onPress: () => window.open('https://github.com/kuko53348/box-music', '_blank'),
           }),
         ],
       }),

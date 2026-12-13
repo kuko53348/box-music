@@ -1,5 +1,5 @@
 // scripts/check-ui.mjs
-// Clean-UI gate for dr-music-fletbox: tokens, the 8-based scale, tap targets, field
+// Clean-UI gate for box-music: tokens, the 8-based scale, tap targets, field
 // labels and measured WCAG contrast, checked by the installed flet-box.
 //
 //   npm run ui              scan src/ and fail on a real finding

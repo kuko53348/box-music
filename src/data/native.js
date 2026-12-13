@@ -11,6 +11,12 @@ export const nativePlugin = (name) => capacitor()?.Plugins?.[name] || null;
 /** The APK's yt-dlp, or null in a browser. */
 export const ytDlp = () => nativePlugin('YtDlp');
 
+/** The APK's NewPipe extractor (Kotlin/Java, no Python), or null in a browser. */
+export const newPipe = () => nativePlugin('NewPipe');
+
+/** The APK's MediaStore/folder access, or null in a browser. */
+export const mediaLibrary = () => nativePlugin('MediaLibrary');
+
 export const isNative = () => Boolean(capacitor()?.isNativePlatform?. ());
 
 /** file:// path -> URL the WebView can play (https://localhost/_capacitor_file_/...). */

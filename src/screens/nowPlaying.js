@@ -2,7 +2,7 @@
 // transport controls and the four actions under them. A radio station gets the
 // live variant (no seek bar, station info). The queue and the sleep timer are
 // sheets over this screen.
-import { Container, Row, Column, Text, Icon, Slider, BottomSheet, goTo, goBack, replace } from 'flet-box';
+import { Container, Row, Column, Text, Icon, Slider, BottomSheet, goTo, goBack, replace, Video } from 'flet-box';
 import { tokens } from '../database/themes.js';
 import { t } from '../core/i18n.js';
 import { leaveScreen } from '../core/navigation.js';
@@ -11,6 +11,7 @@ import { library } from '../data/library.js';
 import { radioPlace } from '../data/radio.js';
 import { downloads } from '../data/downloads.js';
 import { player } from '../data/player.js';
+import { settings } from '../core/prefs.js';
 import { coverArt, iconButton, emptyState, primaryButton, toast } from '../ui/components.js';
 import { addToPlaylistSheet } from '../ui/sheets.js';
 import { trackMenu } from '../ui/trackMenu.js';
@@ -197,6 +198,11 @@ export const NowPlayingScreen = () => {
 
   const radio = track.source === 'radio';
   let dragging = null;
+  // Audio (the app's own player) or video (YouTube's embed): the two ways to
+  // hear the same track. The embed needs no extractor, so it also becomes the
+  // answer when the stream cannot be resolved.
+  let embedOn = false;
+  const canEmbed = !radio && !settings.get().audioOnly && /^[A-Za-z0-9_-]{11}$/.test(String(track.id));
 
   const kindLabel = Text({ text: radio ? t('radioLive').toUpperCase() : t('playNowPlayingUpper'), size: 12, weight: '700', letterSpacing: 1.4, color: tokens.textDim, align: 'center', flex: 1 });
   // flex: 1 and centered: the artwork owns the free height, like the
@@ -345,6 +351,14 @@ export const NowPlayingScreen = () => {
     shuffle.update({ children: [Icon({ name: 'shuffle', size: 26, color: snapshot.shuffle ? tokens.accent : tokens.textDim })] });
     repeat.update({ children: [Icon({ name: snapshot.repeat === 'one' ? 'repeat_one' : 'repeat', size: 26, color: snapshot.repeat === 'off' ? tokens.textDim : tokens.accent })] });
     likePaint(like);
+    // The stream could not be resolved (no engine, no native plugin, Invidious
+    // down): YouTube's embed needs none of that, so it takes over.
+    if (!embedOn && canEmbed && snapshot.error) {
+      embedOn = true;
+      paintCover();
+    }
+    seekBlock.update({ display: embedOn ? 'none' : 'flex' });
+    transport.update({ display: embedOn ? 'none' : 'flex' });
     const saved = downloads.isDownloaded(current.id);
     const task = downloads.task(current.id);
     downloadLabel.update({
@@ -356,20 +370,69 @@ export const NowPlayingScreen = () => {
 
   // The box takes its square from the height the flex area leaves (capped),
   // never from a fixed number: at 320×568 a 296 square overlapped the top bar.
-  coverHost.update({
-    children: [
-      Container({
-        height: '100%',
-        maxHeight: 340,
-        aspectRatio: '1 / 1',
-        borderRadius: 12,
-        overflow: 'hidden',
-        shadow: '0 18px 40px rgba(0, 0, 0, 0.55)',
-        children: [coverArt(track, 296, 12, { fluid: true })],
-      }),
-    ],
+  const coverBox = Container({
+    height: '100%',
+    maxHeight: 340,
+    aspectRatio: '1 / 1',
+    borderRadius: 12,
+    overflow: 'hidden',
+    shadow: '0 18px 40px rgba(0, 0, 0, 0.55)',
+    children: [coverArt(track, 296, 12, { fluid: true })],
   });
 
+  // Video is always YouTube's own player: there is no audio-only embed, so the
+  // "selection" is between the app's audio player and this video, not between
+  // an audio and a video stream.
+  const paintCover = () => {
+    if (embedOn) {
+      coverHost.update({
+        children: [
+          Container({
+            width: '100%',
+            maxWidth: 560,
+            borderRadius: 12,
+            overflow: 'hidden',
+            children: [Video({ src: `https://www.youtube.com/watch?v=${track.id}` })],
+          }),
+        ],
+      });
+      return;
+    }
+    coverHost.update({ children: [coverBox] });
+  };
+
+  const seekBlock = Column({
+    width: '100%',
+    gap: 8,
+    children: [
+      radio ? null : sliderHost,
+      radio
+        ? Row({ width: '100%', gap: 8, alignItems: 'center', children: [Icon({ name: 'sensors', size: 16, color: tokens.accent }), Text({ text: t('radioPlaying'), size: 12, color: tokens.accent })] })
+        : Row({ width: '100%', justifyContent: 'space-between', children: [timeNow, timeTotal] }),
+    ].filter(Boolean),
+  });
+
+  const transport = Row({
+    width: '100%',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingLeft: 16,
+    paddingRight: 16,
+    children: [shuffle, round('skip_previous', t('playPrevious'), () => player.prev(), { color: tokens.text, size: 56, iconSize: 30 }), playButton, round('skip_next', t('playNext'), () => player.next(), { color: tokens.text, size: 56, iconSize: 30 }), repeat],
+  });
+
+  // The other way to hear this track: YouTube's own video player (no extractor,
+  // no download). Only for a real 11-character YouTube id.
+  const videoButton = canEmbed
+    ? round('smart_display', 'YouTube', () => {
+        embedOn = !embedOn;
+        if (embedOn) player.pause();
+        paintCover();
+        paint();
+      }, { color: embedOn ? tokens.accent : tokens.textDim, size: 40, iconSize: 22 })
+    : null;
+
+  paintCover();
   paint();
   const unsubscribe = player.subscribe(paint);
   const host = Column({
@@ -390,6 +453,7 @@ export const NowPlayingScreen = () => {
         children: [
           round('keyboard_arrow_down', t('commonClose'), () => leaveScreen(), { color: tokens.text, size: 40 }),
           kindLabel,
+          videoButton,
           sleepButton,
           queueButton,
         ],
@@ -407,20 +471,10 @@ export const NowPlayingScreen = () => {
             alignItems: 'flex-start',
             children: [Column({ flex: 1, gap: 4, children: [title, subtitle] }), like],
           }),
-          radio ? null : sliderHost,
-          radio
-            ? Row({ width: '100%', gap: 8, alignItems: 'center', children: [Icon({ name: 'sensors', size: 16, color: tokens.accent }), Text({ text: t('radioPlaying'), size: 12, color: tokens.accent })] })
-            : Row({ width: '100%', justifyContent: 'space-between', children: [timeNow, timeTotal] }),
+          seekBlock,
         ].filter(Boolean),
       }),
-      Row({
-        width: '100%',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingLeft: 16,
-        paddingRight: 16,
-        children: [shuffle, round('skip_previous', t('playPrevious'), () => player.prev(), { color: tokens.text, size: 56, iconSize: 30 }), playButton, round('skip_next', t('playNext'), () => player.next(), { color: tokens.text, size: 56, iconSize: 30 }), repeat],
-      }),
+      transport,
       actions,
     ],
   });

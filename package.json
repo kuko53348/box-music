@@ -1,5 +1,5 @@
 {
-  "name": "dr-music-fletbox",
+  "name": "box-music",
   "version": "1.0.0",
   "type": "module",
   "scripts": {
@@ -28,10 +28,12 @@
     "@capacitor/android": "^7.0.0",
     "@capacitor/core": "^7.0.0",
     "@capacitor/ios": "^7.0.0",
-    "flet-box": "^1.0.0"
+    "flet-box": "^1.0.0",
+    "@distube/ytdl-core": "^5.2.3"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.0.0",
+    "esbuild": "^0.28.2",
     "sharp": "^0.35.5"
   },
   "engines": {

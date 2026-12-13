@@ -1,45 +1,46 @@
-# Puente nativo de yt-dlp (APK)
+# Puente nativo de YouTube (APK)
 
-El APK no puede correr el sidecar de Node (`scripts/engine.mjs`). Estas fuentes
-son la mitad nativa del motor: un plugin local de Capacitor sobre
-[youtubedl-android](https://github.com/yausername/youtubedl-android), el mismo
-motor que usa la app Flutter original.
+Estas fuentes son la mitad nativa del motor de YouTube dentro del APK. El lado
+web está en `src/data/youtube.js` y `src/data/native.js`.
 
-## Qué hace
+## NewPipe (por defecto, sin Python)
 
-`YtDlpPlugin.java` expone a JavaScript (`window.Capacitor.Plugins.YtDlp`):
+`NewPipePlugin.java` envuelve [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor)
+(Kotlin/Java) como plugin local de Capacitor:
 
 | método | para qué |
 | --- | --- |
-| `version()` | versión de yt-dlp instalada |
-| `update()` | **OTA**: descarga la última release estable de yt-dlp y limpia la caché |
-| `search({ query, limit })` | búsqueda plana (JSON de yt-dlp) |
-| `resolve({ id })` | URL de audio reproducible de un video |
-| `download({ id, title, artist })` | descarga el audio a `files/downloads/*.m4a` |
+| `search({ query, limit })` | búsqueda de videos (id, título, canal, duración, miniatura) |
+| `stream({ id })` | URL de audio reproducible (prefiere M4A y el mejor bitrate) |
 
-El lado web está en `src/data/native.js`, `src/data/youtube.js`,
-`src/data/downloads.js` y `src/screens/settings.js`: si el plugin existe se usa
-él; si no (navegador), se usa el sidecar o la fuente pública de respaldo.
+Cuesta ~1,3 MB de APK (medido: 9,0 → 10,0 MB release) y su licencia es GPL-3.0,
+la misma del proyecto.
 
-## Cómo aplicarlo a un proyecto Android generado
+### Cómo aplicarlo a un proyecto Android generado
 
-1. `npx cap add android` (o `flet-box build android` una vez).
-2. Copia `YtDlpPlugin.java` y `MainActivity.java` a
-   `android/app/src/main/java/com/fletbox/dr/music/fletbox/`.
+1. `npm run android:init` (o `flet-box build android` una vez).
+2. Copia `NewPipePlugin.java` y `MainActivity.java` junto al `MainActivity`
+   generado, en `android/app/src/main/java/com/fletbox/dr/music/fletbox/`.
 3. En `android/build.gradle`, añade `maven { url 'https://jitpack.io' }` a los
-   `repositories` de `buildscript` y de `allprojects`.
+   `repositories` de `allprojects`.
 4. En `android/app/build.gradle`:
    ```groovy
-   android {
-       packagingOptions { jniLibs { useLegacyPackaging = true } }
-   }
    dependencies {
-       implementation "io.github.junkfood02.youtubedl-android:library:0.18.1"
-       implementation "io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1"
+       implementation "com.github.TeamNewPipe:NewPipeExtractor:v0.27.1"
    }
    ```
-5. En `android/variables.gradle`: `minSdkVersion = 24` (la librería lo exige).
-6. `cd android && ./gradlew assembleDebug`.
+5. `npm run android:sync` y compila (`cd android && ./gradlew assembleRelease`).
 
-Verificado en este repo: `BUILD SUCCESSFUL`, APK en
-`android/app/build/outputs/apk/debug/app-debug.apk`.
+## yt-dlp (opcional, descarga offline)
+
+`YtDlpPlugin.java` es la otra mitad, para descargar sin servidor:
+[youtubedl-android](https://github.com/yausername/youtubedl-android) trae
+Python + QuickJS + FFmpeg (~190 MB en 4 ABIs). Solo se instala si quieres
+descargas offline en el teléfono; el APK por defecto no lo lleva.
+
+Pasos: los mismos que arriba, pero copiando `YtDlpPlugin.java`, con
+`implementation "io.github.junkfood02.youtubedl-android:library:0.18.1"` y
+`:ffmpeg:0.18.1`, `minSdkVersion = 24` en `android/variables.gradle` y
+`packagingOptions { jniLibs { useLegacyPackaging = true } }`.
+
+Verificado en este repo: `BUILD SUCCESSFUL` con ambos plugins compilando.

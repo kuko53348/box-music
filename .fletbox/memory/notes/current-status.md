@@ -5,7 +5,7 @@ Whoever opens this next may be a different model with no memory of this
 session, so "done" has to mean "verified" and "next" has to be a sentence,
 not a mood.
 
-**Doing:** nothing yet. This is the fresh `blank` scaffold of `dr-music-fletbox`.
+**Doing:** nothing yet. This is the fresh `blank` scaffold of `box-music`.
 
 **Done and verified:** the app boots and both gates pass on the template as
 created — `npm run check` (only real APIs) and `npm run ui` (tokens, the scale,

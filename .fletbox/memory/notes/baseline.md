@@ -5,7 +5,7 @@ metadata:
   type: project
 ---
 
-App `dr-music-fletbox` created with `flet-box create` using the `blank` template,
+App `box-music` created with `flet-box create` using the `blank` template,
 against `flet-box@1.1.6`. Vanilla JS, ESM, no runtime dependencies, offline.
 
 **Why:** the agent needs the version and shape of the project up front; API names

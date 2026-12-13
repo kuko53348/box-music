@@ -1,7 +1,7 @@
 {
-  "name": "dr-music-fletbox",
-  "short_name": "dr-music-fle",
-  "description": "dr-music-fletbox built with Flet-Box",
+  "name": "box-music",
+  "short_name": "Box Music",
+  "description": "box-music built with Flet-Box",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

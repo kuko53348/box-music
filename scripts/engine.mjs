@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 /**
- * DR Music · motor local de YouTube
+ * Box Music · motor local de YouTube
  *
- * Un servidor sin dependencias que envuelve `yt-dlp` para que la app web pueda
- * buscar, resolver el audio y descargar M4A. No es parte del framework: la app
- * funciona sin él (cae a Invidious público), pero con el motor encendido la
- * búsqueda y las descargas son las de la app original.
+ * Un servidor en Node que busca, resuelve el audio y descarga M4A para la app
+ * web. El extractor principal es @distube/ytdl-core (JavaScript puro, sin
+ * binarios); si una operación falla, cae a `yt-dlp` cuando está instalado. No
+ * es parte del framework: la app funciona sin él (cae a Invidious público),
+ * pero con el motor encendido la búsqueda y las descargas son las de la app
+ * original.
  *
  *   node scripts/engine.mjs             # http://127.0.0.1:8787
  *   PORT=9000 node scripts/engine.mjs
@@ -21,6 +23,11 @@
 import http from 'node:http';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
+import { createRequire } from 'node:module';
+import { Ytdl, Quality, SearchType, chooseFormat } from '@distube/ytdl-core';
+
+const require = createRequire(import.meta.url);
+const { version: YTDL_VERSION } = require('@distube/ytdl-core/package.json');
 
 const execFileAsync = promisify(execFile);
 const PORT = Number(process.env.PORT || 8787);
@@ -28,6 +35,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const YTDLP = process.env.YTDLP || 'yt-dlp';
 const CACHE_TTL = 3 * 60 * 60 * 1000;
 const MAX_SEARCH = 30;
+const ytdl = new Ytdl();
 
 const cache = new Map();
 const cacheGet = (key) => {
@@ -46,6 +54,7 @@ const cacheSet = (key, value) => {
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const PLAYLIST_ID = /^[A-Za-z0-9_-]{10,64}$/;
+const watchUrl = (id) => `https://www.youtube.com/watch?v=${id}`;
 
 const runYtDlp = async(args, timeout = 30000) => {
   const { stdout } = await execFileAsync(YTDLP, args, {
@@ -81,11 +90,37 @@ const mapEntry = (entry) => ({
   source: 'youtube',
 });
 
+// A ytdl-core VideoSummary: the channel is `author.name`, the length is
+// `lengthSeconds`, and the thumbnails are the same shape yt-dlp uses.
+const mapSummary = (entry) => ({
+  id: entry.id,
+  title: entry.title || '',
+  artist: entry.author?.name || '',
+  duration: Number(entry.lengthSeconds) || 0,
+  thumbnail: thumbOf({ id: entry.id, thumbnails: entry.thumbnails }),
+  source: 'youtube',
+});
+
 const search = async(query, limit) => {
   const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), MAX_SEARCH);
   const key = `search:${safeLimit}:${query}`;
   const cached = cacheGet(key);
   if (cached) return cached;
+
+  try {
+    const results = await ytdl.search(query, { type: SearchType.Video });
+    const items = (Array.isArray(results) ? results : [])
+      .filter((entry) => entry && entry.id && VIDEO_ID.test(entry.id))
+      .slice(0, safeLimit)
+      .map(mapSummary);
+    if (items.length) {
+      cacheSet(key, items);
+      return items;
+    }
+  } catch (error) {
+    console.warn('[engine] ytdl search:', error.message);
+  }
+
   const out = await runYtDlp(
     ['-J', '--flat-playlist', '--no-warnings', `ytsearch${safeLimit}:${query}`],
     45000,
@@ -99,12 +134,25 @@ const search = async(query, limit) => {
   return items;
 };
 
+/** The audio URL from ytdl-core, or from yt-dlp when it cannot. */
 const streamUrl = async(id) => {
   const key = `stream:${id}`;
   const cached = cacheGet(key);
   if (cached) return cached;
+
+  try {
+    const info = await ytdl.getInfo(watchUrl(id));
+    const format = chooseFormat(info.formats, { quality: Quality.HighestAudio });
+    if (format?.url) {
+      cacheSet(key, format.url);
+      return format.url;
+    }
+  } catch (error) {
+    console.warn('[engine] ytdl stream:', error.message);
+  }
+
   const out = await runYtDlp(
-    ['-f', 'bestaudio[ext=m4a]/bestaudio', '-g', '--no-warnings', `https://www.youtube.com/watch?v=${id}`],
+    ['-f', 'bestaudio[ext=m4a]/bestaudio', '-g', '--no-warnings', watchUrl(id)],
     45000,
   );
   const url = out.trim().split('\n').filter(Boolean)[0];
@@ -117,6 +165,22 @@ const playlist = async(id) => {
   const key = `playlist:${id}`;
   const cached = cacheGet(key);
   if (cached) return cached;
+
+  try {
+    const data = await ytdl.getPlaylist(id);
+    const items = (data.videos || [])
+      .filter((entry) => entry && entry.id && VIDEO_ID.test(entry.id))
+      .slice(0, 100)
+      .map(mapSummary);
+    if (items.length) {
+      const result = { id, title: data.title || 'Lista', artist: data.author?.name || '', items };
+      cacheSet(key, result);
+      return result;
+    }
+  } catch (error) {
+    console.warn('[engine] ytdl playlist:', error.message);
+  }
+
   const out = await runYtDlp(
     ['-J', '--flat-playlist', '--no-warnings', `https://www.youtube.com/playlist?list=${id}`],
     60000,
@@ -151,16 +215,41 @@ const lyrics = async(artist, title, duration) => {
   return data;
 };
 
-const download = (id, res) => {
+const audioHeaders = (res, id) => {
+  if (res.headersSent) return;
   res.writeHead(200, {
     'content-type': 'audio/mp4',
-    'content-disposition': `attachment; filename="dr-music-${id}.m4a"`,
+    'content-disposition': `attachment; filename="box-music-${id}.m4a"`,
     'access-control-allow-origin': '*',
     'cache-control': 'no-store',
   });
+};
+
+/** Streams ytdl-core's audio, committing the headers on the first chunk. */
+const ytdlDownload = async(id, res) => {
+  const info = await ytdl.getInfo(watchUrl(id));
+  const format = chooseFormat(info.formats, { quality: Quality.HighestAudio });
+  if (!format) throw new Error('sin formato de audio');
+  const stream = ytdl.download(info, { format });
+  await new Promise((resolve, reject) => {
+    stream.once('data', (chunk) => {
+      audioHeaders(res, id);
+      res.write(chunk);
+      stream.pipe(res);
+      resolve();
+    });
+    stream.once('error', reject);
+  });
+  stream.on('error', () => {
+    if (!res.writableEnded) res.destroy();
+  });
+};
+
+const ytDlpDownload = (id, res) => {
+  audioHeaders(res, id);
   const child = spawn(
     YTDLP,
-    ['-f', 'bestaudio[ext=m4a]/bestaudio', '--no-warnings', '-o', '-', `https://www.youtube.com/watch?v=${id}`],
+    ['-f', 'bestaudio[ext=m4a]/bestaudio', '--no-warnings', '-o', '-', watchUrl(id)],
     { stdio: ['ignore', 'pipe', 'pipe'] },
   );
   child.stdout.pipe(res);
@@ -172,6 +261,20 @@ const download = (id, res) => {
   child.on('close', (code) => {
     if (code !== 0 && !res.writableEnded) res.destroy();
   });
+};
+
+const download = async(id, res) => {
+  try {
+    await ytdlDownload(id, res);
+  } catch (error) {
+    console.warn('[engine] ytdl download:', error.message);
+    // Once bytes reached the reader the response cannot switch engines.
+    if (res.headersSent) {
+      res.destroy();
+      return;
+    }
+    ytDlpDownload(id, res);
+  }
 };
 
 const server = http.createServer(async(req, res) => {
@@ -187,13 +290,20 @@ const server = http.createServer(async(req, res) => {
 
   try {
     if (url.pathname === '/api/health') {
-      let version = null;
+      let ytDlpVersion = null;
       try {
-        version = (await runYtDlp(['--version'], 8000)).trim();
+        ytDlpVersion = (await runYtDlp(['--version'], 8000)).trim();
       } catch {
-        return json(res, 200, { ok: false, engine: 'yt-dlp', error: 'yt-dlp no está instalado' });
+        ytDlpVersion = null;
       }
-      return json(res, 200, { ok: true, engine: 'yt-dlp', version, download: true, lyrics: true });
+      return json(res, 200, {
+        ok: true,
+        engine: 'ytdl-core',
+        version: YTDL_VERSION,
+        fallback: ytDlpVersion ? `yt-dlp ${ytDlpVersion}` : null,
+        download: true,
+        lyrics: true,
+      });
     }
 
     if (url.pathname === '/api/search') {
@@ -207,7 +317,7 @@ const server = http.createServer(async(req, res) => {
       const id = url.searchParams.get('id') || '';
       if (!VIDEO_ID.test(id)) return json(res, 400, { error: 'id inválido' });
       const stream = await streamUrl(id);
-      return json(res, 200, { url: stream, source: 'yt-dlp' });
+      return json(res, 200, { url: stream, source: 'ytdl-core' });
     }
 
     if (url.pathname === '/api/playlist') {
@@ -238,6 +348,6 @@ const server = http.createServer(async(req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`DR Music engine · http://${HOST}:${PORT}`);
-  console.log('Buscando, resolviendo audio y descargando con yt-dlp.');
+  console.log(`Box Music engine · http://${HOST}:${PORT}`);
+  console.log(`Buscando, resolviendo audio y descargando con @distube/ytdl-core ${YTDL_VERSION}.`);
 });

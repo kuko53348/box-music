@@ -4,9 +4,9 @@
 // Invidious instance, so the port still works from a plain `npm run dev`.
 import { settings } from '../core/prefs.js';
 import { parseYoutubeTitle, longLabel, formatDuration } from '../core/format.js';
-import { ytDlp } from './native.js';
+import { ytDlp, newPipe } from './native.js';
 
-const INVIDIOUS = 'https://yt.chocolatemoo53.com';
+const invidiousBase = () => String(settings.get().invidiousUrl || 'https://yt.chocolatemoo53.com').replace(/\/+$/, '');
 const ENGINE_TIMEOUT = 9000;
 const FALLBACK_TIMEOUT = 12000;
 
@@ -89,6 +89,25 @@ export const searchYoutube = async(query, limit = 20) => {
     }
   }
 
+  // The APK's own extractor (NewPipe, Kotlin/Java): no server needed.
+  const extractor = newPipe();
+  if (extractor) {
+    try {
+      const result = await extractor.search({ query: text, limit });
+      const items = (result?.items || [])
+        .filter((item) => item && String(item.id || '').length === 11)
+        .map((item) =>
+          toTrack({
+            ...item,
+            videoThumbnails: item.thumbnail ? [{ url: item.thumbnail, quality: 'high' }] : [],
+          }),
+        );
+      if (items.length) return { items, source: 'newpipe' };
+    } catch {
+      // fall through to the public instance
+    }
+  }
+
   if (await engineHealth()) {
     try {
       const data = await request(`${engineBase()}/api/search?q=${encodeURIComponent(text)}&limit=${limit}`, ENGINE_TIMEOUT);
@@ -103,7 +122,7 @@ export const searchYoutube = async(query, limit = 20) => {
 
   try {
     const data = await request(
-      `${INVIDIOUS}/api/v1/search?q=${encodeURIComponent(text)}&type=video&region=CO`,
+      `${invidiousBase()}/api/v1/search?q=${encodeURIComponent(text)}&type=video&region=CO`,
       FALLBACK_TIMEOUT,
     );
     const items = (Array.isArray(data) ? data : []).filter((item) => item.type === 'video' && item.videoId).map(toTrack);
@@ -128,6 +147,16 @@ export const streamUrl = async(track) => {
       // fall through to the public instance
     }
   }
+  // The APK's own extractor (NewPipe, Kotlin/Java): no server needed.
+  const extractor = newPipe();
+  if (extractor) {
+    try {
+      const result = await extractor.stream({ id });
+      if (result?.url) return result.url;
+    } catch {
+      // fall through to the public instance
+    }
+  }
   if (await engineHealth()) {
     try {
       const data = await request(`${engineBase()}/api/stream?id=${encodeURIComponent(id)}`, 20000);
@@ -136,7 +165,7 @@ export const streamUrl = async(track) => {
       engineUp = false;
     }
   }
-  return `${INVIDIOUS}/latest_version?id=${encodeURIComponent(id)}&itag=140`;
+  return `${invidiousBase()}/latest_version?id=${encodeURIComponent(id)}&itag=140`;
 };
 
 /** Download link for the "Descargar" action (engine only: it streams M4A). */

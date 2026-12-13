@@ -1,6 +1,6 @@
-name: Build dr-music-fletbox — native (manual)
+name: Build box-music — native (manual)
 
-# Nothing in here runs on a push. Start it by hand: Actions -> "dr-music-fletbox —
+# Nothing in here runs on a push. Start it by hand: Actions -> "box-music —
 # native (manual)" -> Run workflow, then pick the platform. Each job bundles the
 # web first, because that bundle is what Capacitor copies into the app.
 
@@ -61,7 +61,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v6
         with:
-          name: dr-music-fletbox-android-debug
+          name: box-music-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
@@ -70,9 +70,9 @@ jobs:
       # signed with your own keystore first.
       - name: Where the APK is
         run: |
-          echo "  artifact: dr-music-fletbox-android-debug"
+          echo "  artifact: box-music-android-debug"
           echo "  download: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          echo "::notice title=APK ready::dr-music-fletbox-android-debug, on this run page"
+          echo "::notice title=APK ready::box-music-android-debug, on this run page"
 
   # ---------- iOS: simulator build ----------
   ios:
@@ -121,12 +121,12 @@ jobs:
       - name: Upload .app
         uses: actions/upload-artifact@v6
         with:
-          name: dr-music-fletbox-ios-simulator
+          name: box-music-ios-simulator
           path: ios/App/build/Build/Products/Debug-iphonesimulator/App.app
           if-no-files-found: error
 
       - name: Where the build is
         run: |
-          echo "  artifact: dr-music-fletbox-ios-simulator"
+          echo "  artifact: box-music-ios-simulator"
           echo "  download: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          echo "::notice title=Simulator build ready::dr-music-fletbox-ios-simulator, on this run page"
+          echo "::notice title=Simulator build ready::box-music-ios-simulator, on this run page"

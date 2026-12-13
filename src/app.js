@@ -115,7 +115,7 @@ settings.subscribe(() => {
 
 // The error modal's issue button files the report in this app's repo.
 ensureErrorReporter({
-  githubRepo: 'kuko53348/dr-music-fletbox',
+  githubRepo: 'kuko53348/box-music',
   frameworkRepo: 'kuko53348/flet-box',
   appName: 'DR Music',
   appVersion: APP_VERSION,

@@ -9,6 +9,7 @@ import { library } from '../data/library.js';
 import { downloads } from '../data/downloads.js';
 import { localFiles } from '../data/local.js';
 import { player } from '../data/player.js';
+import { mediaLibrary } from '../data/native.js';
 import {
   sectionTitle,
   trackTile,
@@ -439,6 +440,33 @@ export const PhoneScreen = () => {
     },
   });
 
+  // The APK can read a whole folder through Android's own picker: no dialog
+  // per song, and no storage permission (the reader grants the folder).
+  const folderButton = mediaLibrary()
+    ? Button({
+        text: t('libPickFolder'),
+        icon: 'folder_open',
+        variant: 'outlined',
+        width: '100%',
+        onPress: async() => {
+          try {
+            const result = await mediaLibrary().pickFolder();
+            const tracks = (result?.items || []).map((item) => ({
+              id: `device:${item.id}`,
+              title: item.title || item.fileName || 'Audio',
+              artist: '',
+              localUri: item.uri,
+            }));
+            const added = library.addLocal(tracks);
+            paint();
+            toast(t('commonSongCount', { count: added }), added ? 'success' : 'warning');
+          } catch (error) {
+            toast(String(error?.message || error), 'error');
+          }
+        },
+      })
+    : null;
+
   paint();
   return Column({
     width: '100%',
@@ -448,7 +476,7 @@ export const PhoneScreen = () => {
     gap: 8,
     children: [
       collectionHeader(t('libOnPhone'), t('libPhoneSummary', { local: library.get().locals.length, downloaded: library.get().downloads.length }), null),
-      Container({ width: '100%', paddingLeft: 16, paddingRight: 16, children: [picker] }),
+      Container({ width: '100%', paddingLeft: 16, paddingRight: 16, children: [picker, folderButton].filter(Boolean) }),
       statusHost,
       listHost,
     ],
