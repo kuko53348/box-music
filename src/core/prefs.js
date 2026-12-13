@@ -21,6 +21,9 @@ const DEFAULTS = {
   lyricsOnline: true,
   prefetch: true,
   autoGenres: true,
+  // Icon pack: filled (default) | rounded | rounded-medium | outlined | sharp.
+  // Applied as body[data-icons] and read by icons.css.
+  iconPack: 'filled',
 };
 
 export const systemLang = () => {

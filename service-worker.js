@@ -1,7 +1,7 @@
 // service-worker.js - PWA offline support
-// v3: the icon font and icons.css changed (Material Symbols); a new name is
-// what makes activate drop the cached copies, since assets are cache-first.
-const CACHE_NAME = 'fletbox-v3';
+// v4: icons.css changed again (the icon-pack switch). assets are cache-first,
+// so only a new cache name makes activate drop the cached copies.
+const CACHE_NAME = 'fletbox-v4';
 // Deployment prefix: a worker's own URL always sits at the app root, so this
 // is '/' at the host root and '/repo-name/' on a GitHub Pages project site.
 // Hard-coded '/' entries would miss every file under a subpath.

@@ -96,6 +96,51 @@ const languageSheet = () => {
 };
 
 
+const ICON_PACKS = [
+  { id: 'filled', label: 'Rellenos (redondeados)' },
+  { id: 'rounded', label: 'Rounded (contorno)' },
+  { id: 'rounded-medium', label: 'Rounded Medium (más gruesos)' },
+  { id: 'outlined', label: 'Outlined' },
+  { id: 'sharp', label: 'Sharp' },
+];
+
+const iconPackName = (id) => ICON_PACKS.find((pack) => pack.id === id)?.label || 'Rellenos (redondeados)';
+
+const iconPackSheet = () => {
+  const host = Column({ width: '100%', gap: 4 });
+  const sheet = BottomSheet({
+    title: 'Iconos',
+    backgroundColor: tokens.surface,
+    content: host,
+  });
+  const paint = () => {
+    host.update({
+      children: ICON_PACKS.map((pack) =>
+        Row({
+          width: '100%',
+          gap: 12,
+          padding: 16,
+          alignItems: 'center',
+          cursor: 'pointer',
+          onPress: () => {
+            settings.set({ iconPack: pack.id });
+            paint();
+            sheet.close();
+          },
+          children: [
+            Icon({ name: 'home', size: 22, color: tokens.text, fill: pack.id === 'filled' ? 'true' : 'false' }),
+            Text({ text: pack.label, size: 16, color: tokens.text, flex: 1 }),
+            settings.get().iconPack === pack.id ? Icon({ name: 'check', size: 20, color: tokens.accent }) : null,
+          ].filter(Boolean),
+        }),
+      ),
+    });
+  };
+  paint();
+  sheet.open();
+  return sheet;
+};
+
 /* ── backup ──────────────────────────────────────────────────────────────── */
 
 const backupPayload = () => {
@@ -316,6 +361,7 @@ export const SettingsScreen = () => {
       nameRow(),
       settingRow('palette', t('setBackgroundTitle'), backgroundLabel(settings.get().background), null, () => backgroundSheet()),
       settingRow('translate', t('languageTitle'), languageName(settings.get().lang), null, () => languageSheet()),
+      settingRow('interests', 'Iconos', iconPackName(settings.get().iconPack), null, () => iconPackSheet()),
       groupLabel(t('setHeaderBackup')),
       settingRow('download', t('backupExportTitle'), t('backupExportSubtitle'), null, downloadBackup),
       Container({ width: '100%', paddingLeft: 16, paddingRight: 16, paddingTop: 8, children: [importBackup(() => goTo('/ajustes'))] }),

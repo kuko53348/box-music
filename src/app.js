@@ -65,6 +65,13 @@ const buildRoutes = () => ({
 const PLAYER_ROUTES = ['/reproduciendo', '/letra', '/karaoke'];
 const chrome = Column({ width: '100%', children: [miniPlayer(), navBar()] });
 
+// The icon pack (Ajustes → Iconos) is one attribute icons.css reads.
+const applyIconPack = () => {
+  if (typeof document !== 'undefined') document.body.dataset.icons = settings.get().iconPack || 'filled';
+};
+applyIconPack();
+settings.subscribe(applyIconPack);
+
 const paintChrome = (path) => {
   const hidden = PLAYER_ROUTES.some((route) => path === route || path.startsWith(`${route}/`));
   chrome.update({ display: hidden ? 'none' : 'flex' });
