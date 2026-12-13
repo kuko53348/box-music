@@ -9,3 +9,4 @@ Read this at the start of every session; open the files it points at.
 - [SPA fallback module URLs](notes/spa-fallback-module-url.md) — deep-link smoke tests need an index.html fallback that rewrites the module URLs to absolute
 - [Visual parity pixel diff](notes/visual-parity-pixel-diff.md) — screenshot a route at the reference size and diff vs docs/img with a canvas
 - [Test playback directly](notes/test-playback-directly.md) — drive `player.playQueue` from the page to get a current track without clicking a row
+- [Sidebar rail and pin](notes/sidebar-rail-pin.md) — the wide sidebar is a centered CollapsibleSideBar rail with three widths; Ajustes owns pin and position

@@ -2,8 +2,8 @@
 // active plate over the whole tab; the Android app paints a small pill behind
 // the icon only, so this bar composes the same thing from Containers and
 // listens to the router to know which tab is current.
-import { Container, Row, Column, Text, Icon, goTo, subscribe, getCurrentPath } from 'flet-box';
-import { tokens } from '../database/themes.js';
+import { Container, Row, Column, Text, Icon, goTo, subscribe, getCurrentPath, CollapsibleSideBar, BottomSheet, setTheme, getTheme, Tooltip } from 'flet-box';
+import { tokens, backgrounds, backgroundById, backgroundLabel } from '../database/themes.js';
 import { t } from '../core/i18n.js';
 import { settings } from '../core/prefs.js';
 
@@ -113,10 +113,12 @@ export const navBar = () => {
 };
 
 /**
- * The same five tabs as a vertical sidebar for wide screens: the adaptive
- * Scaffold pins it on the left (a Drawer on a phone, where it is never built).
+ * The same five tabs as a vertical sidebar for wide screens, in the framework's
+ * CollapsibleSideBar: pinned it is the full panel, unpinned it is the floating
+ * icon rail (one rounded group, centered).
  */
 export const navSidebar = () => {
+  let sidebar = null;
   const items = tabs();
   const entries = items.map((item) => {
     const icon = Icon({ name: item.icon, size: 22, color: tokens.textFaint });
@@ -132,8 +134,9 @@ export const navSidebar = () => {
       paddingRight: 12,
       borderRadius: 999,
       alignItems: 'center',
+      justifyContent: 'flex-start',
       cursor: 'pointer',
-      transition: 'background-color 120ms ease',
+      transition: 'background-color 120ms ease, width 200ms ease',
       onHover: (event) => {
         const el = /** @type {HTMLElement} */ (event?.currentTarget);
         if (!active && el) el.style.backgroundColor = tokens.hover;
@@ -163,40 +166,73 @@ export const navSidebar = () => {
     });
   };
 
-  // Floating glass panel: translucent surface, blurred backdrop and a rounded
-  // outline, so the rail reads as a card on both the wide sidebar and the
-  // phone drawer instead of a flat strip.
-  const bar = Column({
-    width: '100%',
-    height: '100%',
-    gap: 4,
-    paddingTop: 16,
-    paddingLeft: 12,
-    paddingRight: 12,
-    children: entries.map((entry) => entry.row),
+  // Theme and palette controls, in their own pills right under the app icon:
+  // sun = light, moon = dark, palette = the app's background.
+  const themeEntries = [
+    { id: 'light', icon: 'light_mode', label: 'Tema claro' },
+    { id: 'dark', icon: 'dark_mode', label: 'Tema oscuro' },
+  ].map((entry) => ({
+    ...entry,
+    ...railButton(entry.icon, entry.label, () => {
+      setTheme(entry.id);
+      paintTheme();
+    }),
+  }));
+  const paintTheme = () => {
+    const current = getTheme();
+    themeEntries.forEach(({ id, iconEl }) => {
+      iconEl.update({ color: current === id ? tokens.accent : tokens.textFaint, fill: current === id });
+    });
+  };
+  paintTheme();
+  const paletteEntry = railButton('palette', 'Cambiar fondo', () => railBackgroundSheet());
+
+  // The app's own mark sits in the top row (the original height), and it is
+  // what expands the sidebar with the labels when the rail is collapsed.
+
+  sidebar = CollapsibleSideBar({
+    id: 'dr-sidebar',
+    header: brandHeader(),
+    collapsedHeader: brandMark(),
+    widthExpanded: 240,
+    widthCollapsed: 72,
+    widthMedium: 180,
+    // One group with every destination: centered, nothing above or below it.
+    railGroups: [
+      { items: themeEntries.map((entry) => entry.el), position: 'top' },
+      { items: [paletteEntry.el], position: 'top' },
+      { items: entries.map((entry) => entry.row), position: 'center' },
+    ],
+    pinned: settings.get().sidebarPinned !== false,
+    railPosition: settings.get().railPosition || 'center',
+    railBgColor: tokens.surface2,
+    onPinChange: (pinned) => settings.set({ sidebarPinned: pinned }),
   });
 
   // The sidebar's own dress follows Ajustes → Barra lateral (same presets as
   // the shell): solid, glass (blurred) or rounded.
   const paintNavTheme = () => {
     const theme = settings.get().navTheme || 'glass';
-    bar.update({
-      borderRadius: theme === 'rounded' ? 24 : 0,
-      bgColor: theme === 'glass' ? tokens.glass : tokens.surface,
-      backdropFilter: theme === 'glass' ? 'blur(16px)' : undefined,
-      border: theme === 'glass' ? `1px solid ${tokens.glassBorder}` : `1px solid ${tokens.border}`,
+    // In rail mode the pill floats over the page: no panel behind it. Pinned,
+    // the sidebar is a real surface and carries the theme.
+    const pinned = settings.get().sidebarPinned !== false;
+    sidebar.update({
+      borderRadius: pinned && theme === 'rounded' ? 24 : 0,
+      bgColor: pinned ? (theme === 'glass' ? tokens.glass : tokens.surface) : 'transparent',
+      backdropFilter: pinned && theme === 'glass' ? 'blur(16px)' : undefined,
+      borderRight: pinned ? `1px solid ${theme === 'glass' ? tokens.glassBorder : tokens.border}` : 'none',
     });
+    sidebar.setRailBgColor(theme === 'glass' ? tokens.glass : tokens.surface2);
   };
   paintNavTheme();
-  const offNavTheme = settings.subscribe(paintNavTheme);
 
-  // The adaptive Scaffold wraps this in a CollapsibleSideBar: when it
-  // collapses (70 px) only the icons fit, so the labels hide and the rows
-  // center. Watching the width covers the toggle without the sidebar having to
-  // know about this content.
+  // Collapsed (72 px) only the icons fit: the labels hide, the rows center and
+  // the active one becomes a circle. Watching the sidebar's own width covers
+  // both the pin toggle and the collapse chevron.
   const layout = (narrow) => {
     entries.forEach(({ row, label }) => {
       row.update({
+        width: narrow ? 44 : '100%',
         justifyContent: narrow ? 'center' : 'flex-start',
         paddingLeft: narrow ? 0 : 16,
         paddingRight: narrow ? 0 : 12,
@@ -204,22 +240,93 @@ export const navSidebar = () => {
       });
       label.update({ visible: !narrow });
     });
-    bar.update({ paddingLeft: narrow ? 8 : 12, paddingRight: narrow ? 8 : 12 });
   };
   const observer = new ResizeObserver(() => {
-    const width = bar.getBoundingClientRect().width;
+    const width = sidebar.getBoundingClientRect().width;
     layout(width > 0 && width < 120);
   });
-  observer.observe(bar);
+  observer.observe(sidebar);
 
   paint(getCurrentPath() || '/');
   const unsubscribe = subscribe(() => paint(getCurrentPath() || '/'));
-  bar.onUnmount(() => {
+  const offNavTheme = settings.subscribe(paintNavTheme);
+  let lastPin = settings.get().sidebarPinned !== false;
+  const offSidebar = settings.subscribe(() => {
+    const pin = settings.get().sidebarPinned !== false;
+    // Only a real change of the pin moves the bar: every other setting (the
+    // background, the language) must not collapse a medium rail.
+    if (pin !== lastPin) {
+      lastPin = pin;
+      sidebar.setPinned(pin);
+    }
+    sidebar.setRailPosition(settings.get().railPosition || 'center');
+    // The panel's surface follows the pin: transparent behind a floating rail.
+    paintNavTheme();
+  });
+  sidebar.onUnmount(() => {
     observer.disconnect();
     unsubscribe();
     offNavTheme();
+    offSidebar();
   });
-  return bar;
+  return sidebar;
+};
+
+const railButton = (icon, label, onPress) => {
+  const iconEl = Icon({ name: icon, size: 22, color: tokens.textFaint });
+  const el = Container({
+    width: 44,
+    height: 44,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+    'aria-label': label,
+    onPress,
+    children: [iconEl],
+  });
+  // The rail is icons only: the missing text is the hover/focus bubble.
+  return { el: Tooltip({ text: label, position: 'right', child: el }), iconEl };
+};
+
+/** The app's backgrounds, as a sheet: the rail's palette button uses it. */
+export const railBackgroundSheet = () => {
+  const host = Column({ width: '100%', gap: 4 });
+  const sheet = BottomSheet({ title: 'Fondo', backgroundColor: tokens.surface, content: host });
+  const paint = () => {
+    host.update({
+      children: backgrounds.map((entry) =>
+        Row({
+          width: '100%',
+          gap: 12,
+          padding: 12,
+          borderRadius: 12,
+          bgColor: settings.get().background === entry.id ? tokens.accentSoft : 'transparent',
+          alignItems: 'center',
+          cursor: 'pointer',
+          onPress: () => {
+            settings.set({ background: entry.id });
+            paint();
+            sheet.close();
+          },
+          children: [
+            Container({
+              width: 32,
+              height: 32,
+              borderRadius: 12,
+              bgColor: entry.id === 'negro' ? backgroundById('negro') : tokens.surface2,
+              gradient: entry.gradient || tokens.logoGradient,
+            }),
+            Text({ text: backgroundLabel(entry.id), size: 16, color: tokens.text, flex: 1 }),
+            settings.get().background === entry.id ? Icon({ name: 'check', size: 20, color: tokens.accent }) : null,
+          ].filter(Boolean),
+        }),
+      ),
+    });
+  };
+  paint();
+  sheet.open();
+  return sheet;
 };
 
 /**

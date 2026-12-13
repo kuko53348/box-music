@@ -10,7 +10,7 @@ import { t } from './core/i18n.js';
 import { audioWidget } from './data/player.js';
 import { startGenreFinder } from './data/genreFinder.js';
 import { miniPlayer } from './ui/miniPlayer.js';
-import { navBar, navSidebar, brandHeader, brandMark } from './ui/navBar.js';
+import { navBar, navSidebar } from './ui/navBar.js';
 import { HomeScreen } from './screens/home.js';
 import { SearchScreen } from './screens/search.js';
 import { RadioScreen } from './screens/radio.js';
@@ -93,10 +93,9 @@ const bottomBar = Column({ width: '100%', children: [audioWidget(), chrome] });
 const app = Scaffold({
   routes: buildRoutes(),
   bottomBar,
+  // navSidebar() is already a CollapsibleSideBar (rail, pin and header): the
+  // Scaffold uses it as-is instead of wrapping it in a second one.
   leftNavBar: sidebar ? () => sidebar : null,
-  leftNavBarWidth: 240,
-  leftNavBarHeader: brandHeader(),
-  leftNavBarHeaderCollapsed: brandMark(),
   backgroundColor: tokens.background,
   gradient: backgroundById(settings.get().background),
 });

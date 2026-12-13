@@ -27,6 +27,10 @@ const DEFAULTS = {
   barTheme: 'solid',
   appBarTheme: 'solid',
   navTheme: 'glass',
+  // Wide-screen sidebar: pinned is the full panel; unpinned is the centered
+  // icon rail. railPosition is where that rail anchors.
+  sidebarPinned: true,
+  railPosition: 'center',
 };
 
 export const systemLang = () => {

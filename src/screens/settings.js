@@ -173,6 +173,42 @@ const navThemeSheet = () => {
   return sheet;
 };
 
+const RAIL_POSITIONS = [
+  { id: 'top', label: 'Arriba' },
+  { id: 'center', label: 'Centro' },
+  { id: 'bottom', label: 'Abajo' },
+];
+
+const railPositionSheet = () => {
+  const host = Column({ width: '100%', gap: 4 });
+  const sheet = BottomSheet({ title: 'Posición del riel', backgroundColor: tokens.surface, content: host });
+  const paint = () => {
+    host.update({
+      children: RAIL_POSITIONS.map(({ id, label }) =>
+        Row({
+          width: '100%',
+          gap: 12,
+          padding: 16,
+          alignItems: 'center',
+          cursor: 'pointer',
+          onPress: () => {
+            settings.set({ railPosition: id });
+            paint();
+            sheet.close();
+          },
+          children: [
+            Text({ text: label, size: 16, color: tokens.text, flex: 1 }),
+            settings.get().railPosition === id ? Icon({ name: 'check', size: 20, color: tokens.accent }) : null,
+          ].filter(Boolean),
+        }),
+      ),
+    });
+  };
+  paint();
+  sheet.open();
+  return sheet;
+};
+
 const barThemeSheet = () => {
   const host = Column({ width: '100%', gap: 4 });
   const sheet = BottomSheet({ title: 'Barra inferior', backgroundColor: tokens.surface, content: host });
@@ -462,6 +498,8 @@ export const SettingsScreen = () => {
       settingRow('tune', 'Barra inferior', settings.get().barTheme || 'solid', null, () => barThemeSheet()),
       settingRow('web_asset', 'Barra superior', settings.get().appBarTheme || 'solid', null, () => appBarThemeSheet()),
       settingRow('view_sidebar', 'Barra lateral', settings.get().navTheme || 'glass', null, () => navThemeSheet()),
+      rowSwitch('push_pin', 'Barra lateral fija', 'Apagada: riel de iconos', settings.get().sidebarPinned, (value) => settings.set({ sidebarPinned: value })),
+      settingRow('align_vertical_center', 'Posición del riel', RAIL_POSITIONS.find((entry) => entry.id === settings.get().railPosition)?.label || 'Centro', null, () => railPositionSheet()),
       groupLabel(t('setHeaderBackup')),
       settingRow('download', t('backupExportTitle'), t('backupExportSubtitle'), null, downloadBackup),
       Container({ width: '100%', paddingLeft: 16, paddingRight: 16, paddingTop: 8, children: [importBackup(() => goTo('/ajustes'))] }),
