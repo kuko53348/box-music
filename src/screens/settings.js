@@ -69,7 +69,7 @@ const languageSheet = () => {
   });
   const paint = () => {
     host.update({
-      children: ['es', 'en', 'pt'].map((code) =>
+      children: ['system', 'es', 'en', 'pt'].map((code) =>
         Row({
           width: '100%',
           gap: 12,
@@ -82,7 +82,7 @@ const languageSheet = () => {
             sheet.close();
           },
           children: [
-            Text({ text: languageName(code), size: 16, color: tokens.text, flex: 1 }),
+            Text({ text: code === 'system' ? t('languageSystem') : languageName(code), size: 16, color: tokens.text, flex: 1 }),
             settings.get().lang === code ? Icon({ name: 'check', size: 20, color: tokens.accent }) : null,
           ].filter(Boolean),
         }),

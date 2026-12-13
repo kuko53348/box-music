@@ -6,7 +6,9 @@ import { createEmitter } from './emitter.js';
 const KEY = 'dr.settings.v1';
 
 const DEFAULTS = {
-  lang: null,
+  // 'system' follows the phone's language, like the Android app; a concrete
+  // 'es' | 'en' | 'pt' is the reader's own choice.
+  lang: 'system',
   name: '',
   onboarded: false,
   background: 'cover',
@@ -20,14 +22,14 @@ const DEFAULTS = {
   prefetch: true,
 };
 
-const detectedLang = () => {
+export const systemLang = () => {
   const raw = (typeof navigator !== 'undefined' && navigator.language) || 'es';
   const base = raw.slice(0, 2).toLowerCase();
   return ['es', 'en', 'pt'].includes(base) ? base : 'es';
 };
 
 const stored = getData(KEY) || {};
-let state = { ...DEFAULTS, lang: detectedLang(), ...stored };
+let state = { ...DEFAULTS, ...stored };
 const events = createEmitter();
 
 const persist = () => {
@@ -46,11 +48,11 @@ export const settings = {
   },
   subscribe: events.subscribe,
   reset() {
-    state = { ...DEFAULTS, lang: detectedLang() };
+    state = { ...DEFAULTS };
     persist();
     events.emit(state);
     return state;
   },
 };
 
-export const lang = () => state.lang;
+export const lang = () => (state.lang === 'system' ? systemLang() : state.lang);

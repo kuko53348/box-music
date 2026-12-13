@@ -2,7 +2,7 @@
 // here, and the dictionary is generated from the Android app's ARB files, so
 // the port says exactly what the original says.
 import { locales } from './locales.js';
-import { settings } from './prefs.js';
+import { settings, lang as chosenLang } from './prefs.js';
 
 const FALLBACK = 'es';
 
@@ -90,7 +90,7 @@ const format = (template, vars = {}) => {
 };
 
 /** The language the reader picked, or the one the browser suggests. */
-export const lang = () => settings.get().lang || FALLBACK;
+export const lang = () => chosenLang() || FALLBACK;
 
 /** Translates `key`. Unknown keys fall back to Spanish and then to the key. */
 export const t = (key, vars) => {
