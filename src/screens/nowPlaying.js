@@ -2,7 +2,7 @@
 // transport controls and the four actions under them. A radio station gets the
 // live variant (no seek bar, station info). The queue and the sleep timer are
 // sheets over this screen.
-import { Container, Row, Column, Text, Icon, Slider, BottomSheet, goTo, goBack, replace, Video } from 'flet-box';
+import { Container, Row, Column, Text, Icon, Slider, BottomSheet, Waveform, goTo, goBack, replace, Video } from 'flet-box';
 import { tokens } from '../database/themes.js';
 import { t } from '../core/i18n.js';
 import { leaveScreen } from '../core/navigation.js';
@@ -10,11 +10,54 @@ import { formatDuration, artistLabel, cleanTitle } from '../core/format.js';
 import { library } from '../data/library.js';
 import { radioPlace } from '../data/radio.js';
 import { downloads } from '../data/downloads.js';
+import { localFiles } from '../data/local.js';
 import { player } from '../data/player.js';
 import { settings } from '../core/prefs.js';
 import { coverArt, iconButton, emptyState, primaryButton, toast } from '../ui/components.js';
 import { addToPlaylistSheet } from '../ui/sheets.js';
 import { trackMenu } from '../ui/trackMenu.js';
+
+// Waveform peaks, decoded once per file and kept for the session: decoding
+// is the expensive half, drawing the strip is not. Only files on this device
+// (imported or downloaded) are decoded — a stream is never fetched twice.
+const peaksCache = new Map();
+const peaksLoading = new Set();
+
+const decodePeaks = async(url) => {
+  const context = new AudioContext({ sampleRate: 44100 });
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`peaks fetch ${response.status}`);
+    const buffer = await context.decodeAudioData(await response.arrayBuffer());
+    const channel0 = buffer.getChannelData(0);
+    const channel1 = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : null;
+    const bars = 56;
+    const per = Math.max(1, Math.floor(channel0.length / bars));
+    const peaks = [];
+    let max = 0;
+    for (let bar = 0; bar < bars; bar += 1) {
+      let peak = 0;
+      const end = Math.min(channel0.length, (bar + 1) * per);
+      for (let i = bar * per; i < end; i += 1) {
+        const value = Math.max(Math.abs(channel0[i]), channel1 ? Math.abs(channel1[i]) : 0);
+        if (value > peak) peak = value;
+      }
+      peaks.push(peak);
+      if (peak > max) max = peak;
+    }
+    return max > 0 ? peaks.map((peak) => peak / max) : peaks;
+  } finally {
+    context.close().catch (() => {});
+  }
+};
+
+const ownedUrlFor = async(track) => {
+  if (track.source === 'local' || String(track.id).startsWith('local:') || String(track.id).startsWith('device:')) {
+    return localFiles.urlFor(track.localUri || track.id);
+  }
+  if (downloads.isDownloaded(track.id)) return downloads.urlFor(track);
+  return null;
+};
 
 const round = (icon, label, onPress, options = {}) => {
   const { size = 48, bg = 'transparent', color = tokens.text, iconSize = 28 } = options;
@@ -198,11 +241,38 @@ export const NowPlayingScreen = () => {
 
   const radio = track.source === 'radio';
   let dragging = null;
+  let waveform = null;
+  let waveformFor = null;
+  // Peaks for the waveform strip: an array when ready, null when decoding
+  // failed (the plain slider stays), undefined while pending or not owned.
+  const ensurePeaks = (current) => {
+    const key = `${current.id}:${current.localUri || ''}`;
+    if (peaksCache.has(key)) return peaksCache.get(key);
+    if (peaksLoading.has(key)) return undefined;
+    peaksLoading.add(key);
+    (async() => {
+      try {
+        const url = await ownedUrlFor(current);
+        if (!url) return; // A stream: no peaks, and nothing to cache.
+        const peaks = await decodePeaks(url);
+        peaksCache.set(key, peaks);
+        if (player.get().current?.id === current.id) paint();
+      } catch {
+        peaksCache.set(key, null);
+        if (player.get().current?.id === current.id) paint();
+      } finally {
+        peaksLoading.delete (key);
+      }
+    })();
+    return undefined;
+  };
   // Audio (the app's own player) or video (YouTube's embed): the two ways to
   // hear the same track. The embed needs no extractor, so it also becomes the
   // answer when the stream cannot be resolved.
   let embedOn = false;
-  const canEmbed = !radio && !settings.get().audioOnly && /^[A-Za-z0-9_-]{11}$/.test(String(track.id));
+  // Read live on every paint: "Solo música" can be flipped in Settings while
+  // this screen already exists, and it must take the video away at once.
+  const canEmbed = () => !radio && !settings.get().audioOnly && /^[A-Za-z0-9_-]{11}$/.test(String(track.id));
 
   const kindLabel = Text({ text: radio ? t('radioLive').toUpperCase() : t('playNowPlayingUpper'), size: 12, weight: '700', letterSpacing: 1.4, color: tokens.textDim, align: 'center', flex: 1 });
   // flex: 1 and centered: the artwork owns the free height, like the
@@ -323,37 +393,73 @@ export const NowPlayingScreen = () => {
     timeNow.update({ text: formatDuration(Math.round(position)) });
     timeTotal.update({ text: formatDuration(Math.round(total)) });
     if (!radio) {
-      sliderHost.update({
-        children: [
-          Slider({
-            value: Math.min(100, (position / total) * 100),
-            min: 0,
-            max: 100,
-            step: 0.1,
-            width: '100%',
-            color: tokens.accent,
-            trackColor: tokens.surface3,
-            thumbColor: tokens.white,
-            thumbSize: 12,
-            onChanged: (value) => {
-              dragging = (value / 100) * total;
-              timeNow.update({ text: formatDuration(Math.round(dragging)) });
+      const peaks = ensurePeaks(current);
+      if (peaks) {
+        // The waveform replaces the slider once the peaks are decoded; a
+        // progress-only update repaints just the bars that changed colour.
+        if (!waveform || waveformFor !== current.id) {
+          waveform = Waveform({
+            peaks,
+            progress: Math.min(1, position / total),
+            height: 56,
+            gap: 4,
+            radius: 3,
+            color: tokens.textFaint,
+            playedColor: tokens.accent,
+            label: cleanTitle(current.title),
+            onSeek: (fraction) => {
+              const snap = player.get();
+              const duration = snap.duration || current.duration || 0;
+              if (duration > 0) player.seek(fraction * duration);
             },
-            onChangeEnd: (value) => {
-              player.seek((value / 100) * total);
-              dragging = null;
-            },
-          }),
-        ],
-      });
+          });
+          waveformFor = current.id;
+          sliderHost.update({ height: 56, children: [waveform] });
+        } else {
+          waveform.update({ progress: Math.min(1, position / total) });
+        }
+      } else {
+        waveform = null;
+        waveformFor = null;
+        sliderHost.update({
+          height: 32,
+          children: [
+            Slider({
+              value: Math.min(100, (position / total) * 100),
+              min: 0,
+              max: 100,
+              step: 0.1,
+              width: '100%',
+              color: tokens.accent,
+              trackColor: tokens.surface3,
+              thumbColor: tokens.white,
+              thumbSize: 12,
+              onChanged: (value) => {
+                dragging = (value / 100) * total;
+                timeNow.update({ text: formatDuration(Math.round(dragging)) });
+              },
+              onChangeEnd: (value) => {
+                player.seek((value / 100) * total);
+                dragging = null;
+              },
+            }),
+          ],
+        });
+      }
     }
     playButton.update({ children: [Icon({ name: snapshot.playing ? 'pause' : 'play_arrow', size: 34, color: tokens.background })] });
     shuffle.update({ children: [Icon({ name: 'shuffle', size: 26, color: snapshot.shuffle ? tokens.accent : tokens.textDim })] });
     repeat.update({ children: [Icon({ name: snapshot.repeat === 'one' ? 'repeat_one' : 'repeat', size: 26, color: snapshot.repeat === 'off' ? tokens.textDim : tokens.accent })] });
     likePaint(like);
+    if (embedOn && !canEmbed()) {
+      embedOn = false;
+      paintCover();
+    }
+    if (videoButton) videoButton.update({ display: canEmbed() ? 'flex' : 'none' });
     // The stream could not be resolved (no engine, no native plugin, Invidious
-    // down): YouTube's embed needs none of that, so it takes over.
-    if (!embedOn && canEmbed && snapshot.error) {
+    // down): YouTube's embed needs none of that, so it takes over — unless the
+    // reader asked for music only.
+    if (!embedOn && canEmbed() && snapshot.error) {
       embedOn = true;
       paintCover();
     }
@@ -423,14 +529,14 @@ export const NowPlayingScreen = () => {
 
   // The other way to hear this track: YouTube's own video player (no extractor,
   // no download). Only for a real 11-character YouTube id.
-  const videoButton = canEmbed
-    ? round('smart_display', 'YouTube', () => {
-        embedOn = !embedOn;
-        if (embedOn) player.pause();
-        paintCover();
-        paint();
-      }, { color: embedOn ? tokens.accent : tokens.textDim, size: 40, iconSize: 22 })
-    : null;
+  // Always built; paint() hides it while "Solo música" (or a non-YouTube
+  // track) forbids the embed, so flipping that setting works both ways.
+  const videoButton = round('smart_display', 'YouTube', () => {
+    embedOn = !embedOn;
+    if (embedOn) player.pause();
+    paintCover();
+    paint();
+  }, { color: embedOn ? tokens.accent : tokens.textDim, size: 40, iconSize: 22 });
 
   paintCover();
   paint();

@@ -19,6 +19,11 @@ const DEFAULTS = {
   // stays configurable instead of baked into the code.
   invidiousUrl: 'https://yt.chocolatemoo53.com',
   volume: 0.9,
+  // Equalizer (pre-rendered offline for local/downloaded files only; streams
+  // and radio play untreated). Bands are dB at 60/230/910/3.6k/14k Hz.
+  eqEnabled: false,
+  eqBands: [0, 0, 0, 0, 0],
+  eqPreset: 'flat',
   repeat: 'off',
   shuffle: false,
   radioCountry: 'CO',

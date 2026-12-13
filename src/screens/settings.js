@@ -1,13 +1,15 @@
 // screens/settings.js — Ajustes, the battery guide and Acerca de. Same sections
 // as the Android app; the build has no native engine, so the YouTube card talks
 // to the local sidecar and the backup is a JSON file instead of SAF.
-import { Container, Row, Column, Text, Icon, Image, BottomSheet, Button, FilePicker, Modal, goTo } from 'flet-box';
+import { Container, Row, Column, Text, Icon, Image, BottomSheet, Button, FilePicker, Modal, Slider, goTo } from 'flet-box';
 import { tokens, backgrounds, backgroundById, backgroundLabel } from '../database/themes.js';
 import { t } from '../core/i18n.js';
 import { library } from '../data/library.js';
 import { settings } from '../core/prefs.js';
 import { engineHealth } from '../data/youtube.js';
 import { ytDlp } from '../data/native.js';
+import { player } from '../data/player.js';
+import { EQ_BAND_LABELS, EQ_PRESETS, normalizeBands } from '../data/equalizer.js';
 import { sectionTitle, settingRow, groupLabel, iconButton, toggle, toast } from '../ui/components.js';
 import { promptName, confirmDialog } from '../ui/sheets.js';
 
@@ -474,6 +476,84 @@ export const SettingsScreen = () => {
     );
   };
 
+  // Ecualizador: se pre-renderiza sobre archivos locales/descargados (el
+  // elemento de reproducción nunca lleva un grafo WebAudio; ver
+  // data/equalizer.js). La sección se repinta al cambiar por ese host.
+  const eqHost = Column({ width: '100%', gap: 8, paddingLeft: 16, paddingRight: 16, paddingTop: 8, paddingBottom: 8 });
+  const formatBand = (value) => (value > 0 ? `+${value}` : String(value));
+  const applyEq = (patch) => {
+    settings.set(patch);
+    paintEq();
+    player.refreshSource();
+  };
+  const paintEq = () => {
+    const current = settings.get();
+    if (!current.eqEnabled) {
+      eqHost.update({ children: [] });
+      return;
+    }
+    const bands = normalizeBands(current.eqBands);
+    // A chip, not an outlined Button: the outlined variant painted its label
+    // with the ink colour and vanished on the dark surface.
+    const presetButton = (preset) => {
+      const active = current.eqPreset === preset.id;
+      return Container({
+        flex: 1,
+        height: 40,
+        borderRadius: 999,
+        bgColor: active ? tokens.accent : tokens.surface2,
+        alignItems: 'center',
+        justifyContent: 'center',
+        cursor: 'pointer',
+        onPress: () => applyEq({ eqBands: [...preset.bands], eqPreset: preset.id }),
+        children: [Text({ text: preset.label, size: 14, weight: '600', color: active ? tokens.accentInk : tokens.text })],
+      });
+    };
+    const bandRow = (index) => {
+      const label = Text({ text: `${formatBand(bands[index])} dB`, size: 12, color: tokens.textDim, width: 52 });
+      return Row({
+        width: '100%',
+        gap: 8,
+        alignItems: 'center',
+        children: [
+          Text({ text: EQ_BAND_LABELS[index], size: 12, color: tokens.textDim, width: 56 }),
+          Slider({
+            value: bands[index],
+            min: -12,
+            max: 12,
+            step: 1,
+            flex: 1,
+            color: tokens.accent,
+            trackColor: tokens.surface3,
+            thumbColor: tokens.white,
+            thumbSize: 12,
+            onChanged: (value) => label.update({ text: `${formatBand(Math.round(value))} dB` }),
+            onChangeEnd: (value) => {
+              const next = normalizeBands(settings.get().eqBands);
+              next[index] = Math.round(value);
+              applyEq({ eqBands: next, eqPreset: 'custom' });
+            },
+          }),
+          label,
+        ],
+      });
+    };
+    eqHost.update({
+      children: [
+        Row({ width: '100%', gap: 8, children: [presetButton(EQ_PRESETS[0]), presetButton(EQ_PRESETS[1])] }),
+        Row({ width: '100%', gap: 8, children: [presetButton(EQ_PRESETS[2]), presetButton(EQ_PRESETS[3])] }),
+        ...bands.map((_, index) => bandRow(index)),
+        Text({
+          text: 'Al mover una banda, la pista actual se re-renderiza y sigue donde iba. Los streams de YouTube y la radio suenan siempre sin EQ.',
+          size: 12,
+          color: tokens.textFaint,
+          lineHeight: 1.4,
+        }),
+      ],
+    });
+  };
+  paintEq();
+
   return Column({
     width: '100%',
     maxWidth: 640,
@@ -493,12 +573,18 @@ export const SettingsScreen = () => {
       settingRow('battery_charging_full', t('setNoCutsTitle'), t('homeBatteryBody'), null, () => goTo('/ajustes/bateria')),
       groupLabel(t('setHeaderPlayback')),
       rowSwitch('all_inclusive', t('setAutoplayTitle'), t('setAutoplaySubtitle'), settings.get().autoplay, (value) => settings.set({ autoplay: value })),
+      rowSwitch('graphic_eq', 'Ecualizador', 'Solo archivos locales y descargados: YouTube y la radio suenan sin EQ', settings.get().eqEnabled, (value) => {
+        settings.set({ eqEnabled: value });
+        paintEq();
+        player.refreshSource();
+      }),
+      rowSwitch('music_note', t('setAudioOnlyTitle'), t('setAudioOnlySubtitle'), settings.get().audioOnly, (value) => settings.set({ audioOnly: value })),
+      eqHost,
       groupLabel(t('setHeaderPerformance')),
       rowSwitch('bolt', t('setPrefetchTitle'), t('setPrefetchSubtitle'), settings.get().prefetch, (value) => settings.set({ prefetch: value })),
       groupLabel(t('setHeaderLyrics')),
       rowSwitch('tags', t('setAutoGenresTitle'), t('setAutoGenresSubtitle'), settings.get().autoGenres, (value) => settings.set({ autoGenres: value })),
       rowSwitch('mic', t('setLyricsTitle'), t('setLyricsSubtitle'), settings.get().lyricsOnline, (value) => settings.set({ lyricsOnline: value })),
-      rowSwitch('music_note', t('setAudioOnlyTitle'), t('setAudioOnlySubtitle'), settings.get().audioOnly, (value) => settings.set({ audioOnly: value })),
       groupLabel(t('setHeaderPersonal')),
       nameRow(),
       settingRow('palette', t('setBackgroundTitle'), backgroundLabel(settings.get().background), null, () => backgroundSheet()),
