@@ -241,15 +241,161 @@ export const LyricsScreen = () => {
   });
 };
 
+/** Index of the line being sung at `time` seconds, -1 before the first. */
+const activeLine = (lines, time) => {
+  let active = -1;
+  for (let i = 0; i < lines.length; i += 1) {
+    if (lines[i].time <= time) active = i;
+    else break;
+  }
+  return active;
+};
+
+const nextTextLine = (lines, from) => {
+  for (let i = from + 1; i < lines.length; i += 1) if (lines[i].text.trim()) return i;
+  return -1;
+};
+
+/** Share of the line already sung: ~11 letters per second, never past the next line. */
+const sungProgress = (lines, index, time) => {
+  const start = lines[index].time;
+  const next = index + 1 < lines.length ? lines[index + 1].time : start + 6;
+  const sung = 0.5 + lines[index].text.length * 0.09;
+  const span = Math.min(next - start, sung);
+  if (span <= 0) return 1;
+  return Math.max(0, Math.min(1, (time - start) / span));
+};
+
+/**
+ * The karaoke stage of the Android app: one big line filling left to right as
+ * it is sung, the next line below, and 3-2-1 dots before a line starts.
+ */
+const karaokeStage = (track, onTap) => {
+  const dots = Array.from({ length: 3 }, () => Container({ width: 16, height: 16, borderRadius: 999, bgColor: tokens.accentSoft }));
+  const current = Text({
+    text: '',
+    size: 40,
+    weight: '800',
+    color: tokens.text,
+    align: 'center',
+    lineHeight: 1.15,
+    letterSpacing: -0.3,
+    lineClamp: 4,
+    // The sung part is the gradient: the ink itself is transparent, so the
+    // background (clipped to the text) is what the reader sees.
+    backgroundClip: 'text',
+    textFillColor: 'transparent',
+    gradient: `linear-gradient(90deg, ${tokens.accent} 0%, ${tokens.accent} 100%)`,
+  });
+  const next = Text({ text: '', size: 24, weight: '700', color: tokens.textDim, align: 'center', lineHeight: 1.2, lineClamp: 3 });
+
+  // The blurred artwork backdrop of the Android screen: the cover as a
+  // background layer under a scrim, so the white line stays readable.
+  const stage = Container({
+    width: '100%',
+    flex: 1,
+    bgImage: track.thumbnail || undefined,
+    bgSize: 'cover',
+    bgPosition: 'center',
+    bgBlur: 40,
+    children: [
+      Container({
+        width: '100%',
+        height: '100%',
+        bgColor: tokens.scrim,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 24,
+        paddingLeft: 24,
+        paddingRight: 24,
+        cursor: 'pointer',
+        onPress: onTap,
+        children: [Row({ gap: 16, height: 16, justifyContent: 'center', children: dots }), current, next],
+      }),
+    ],
+  });
+
+  let data = null;
+  const paint = () => {
+    if (!data) return;
+    if (data.status !== 'synced') {
+      dots.forEach((dot) => dot.update({ bgColor: tokens.accentSoft }));
+      current.update({
+        text: data.status === 'plain' ? data.plain : data.status === 'instrumental' ? t('lyricsInstrumental') : t('lyricsNone'),
+        size: 24,
+        gradient: `linear-gradient(90deg, ${tokens.textDim} 0%, ${tokens.textDim} 100%)`,
+      });
+      next.update({ text: '' });
+      return;
+    }
+    const lines = data.lines;
+    const time = player.get().time + 0.15;
+    const index = activeLine(lines, time);
+    const line = index >= 0 ? lines[index] : null;
+    const nextIndex = nextTextLine(lines, index);
+    const following = nextIndex >= 0 ? lines[nextIndex] : null;
+    const singing = Boolean(line && line.text.trim());
+    if (singing) {
+      const percent = Math.round(sungProgress(lines, index, time) * 100);
+      current.update({
+        text: line.text,
+        size: 40,
+        gradient: `linear-gradient(90deg, ${tokens.white} ${percent}%, ${tokens.textDim} ${percent}%)`,
+      });
+    } else {
+      current.update({ text: '♪', size: 40, gradient: `linear-gradient(90deg, ${tokens.accent} 0%, ${tokens.accent} 100%)` });
+    }
+    next.update({ text: following ? following.text : '' });
+    let left = 0;
+    if (!singing && following) {
+      const remaining = following.time - time;
+      if (remaining <= 3 && remaining > 0) left = Math.min(3, Math.max(1, Math.ceil(remaining)));
+    }
+    dots.forEach((dot, k) => dot.update({ bgColor: k < left ? tokens.accent : tokens.accentSoft }));
+  };
+
+  lyricsFor(track).then((result) => {
+    data = result;
+    paint();
+  });
+  const unsubscribe = player.subscribe(paint);
+  stage.onUnmount(() => unsubscribe());
+  return stage;
+};
+
 export const KaraokeScreen = () => {
   const track = player.get().current;
   if (!track) return noSong();
-  return Column({
+  const top = Container({ width: '100%', children: [headerBar(track, { karaoke: true, onClose: () => goTo('/letra') })] });
+  const bottom = Container({ width: '100%', children: [transport()] });
+  let hideTimer = null;
+  const hide = () => {
+    top.update({ visible: false });
+    bottom.update({ visible: false });
+  };
+  const schedule = () => {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hide, 4000);
+  };
+  // Tap the stage to bring the chrome back (or send it away now); it fades
+  // out on its own after 4 s, like the Android screen.
+  const toggle = () => {
+    if (top.style.display !== 'none') {
+      clearTimeout(hideTimer);
+      hide();
+    } else {
+      top.update({ visible: true });
+      bottom.update({ visible: true });
+      schedule();
+    }
+  };
+  const screen = Column({
     width: '100%',
     height: '100%',
-    children: [
-      headerBar(track, { karaoke: true, onClose: () => goTo('/letra') }),
-      Container({ width: '100%', flex: 1, overflowY: 'auto', bgColor: tokens.background, children: [lyricsBody(track, { karaoke: true })] }),
-    ],
+    bgColor: tokens.background,
+    children: [top, karaokeStage(track, toggle), bottom],
   });
+  schedule();
+  screen.onUnmount(() => clearTimeout(hideTimer));
+  return screen;
 };

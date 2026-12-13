@@ -58,3 +58,9 @@ findings back.
 | 2026-12-13T02:41:48.808Z | dr-music-fletbox | ✗ | types | TYPE_ERROR |
 | 2026-12-13T02:42:14.012Z | dr-music-fletbox | ✓ | — | — |
 | 2026-12-13T02:48:25.519Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T02:53:54.948Z | dr-music-fletbox | ✗ | api, ui | UNKNOWN_EXPORT, OFF_SCALE_SPACING |
+| 2026-12-13T02:54:05.423Z | dr-music-fletbox | ✗ | api, ui | UNKNOWN_EXPORT, OFF_SCALE_SPACING |
+| 2026-12-13T02:54:12.363Z | dr-music-fletbox | ✗ | api, ui | UNKNOWN_EXPORT, OFF_SCALE_SPACING |
+| 2026-12-13T02:54:56.355Z | dr-music-fletbox | ✗ | ui | OFF_SCALE_SPACING |
+| 2026-12-13T02:55:04.689Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T02:57:19.029Z | dr-music-fletbox | ✓ | — | — |
