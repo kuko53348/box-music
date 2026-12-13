@@ -45,7 +45,9 @@ export const navBar = () => {
     buttons.forEach(({ item, pill, label, button }) => {
       const active = item.match(path);
       pill.update({ bgColor: active ? tokens.accentSoft : 'transparent' });
-      pill.update({ children: [Icon({ name: item.icon, size: 22, color: active ? tokens.accent : tokens.textFaint })] });
+      // The active tab is the filled cut of its glyph, like a selected
+      // Material icon; the rest stay outline.
+      pill.update({ children: [Icon({ name: item.icon, size: 22, color: active ? tokens.accent : tokens.textFaint, fill: active })] });
       label.update({ color: active ? tokens.text : tokens.textFaint, weight: active ? '600' : '500' });
       if (active) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
