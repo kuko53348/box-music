@@ -86,9 +86,11 @@ export const navBar = () => {
     const inset = style.borderRadius ? 8 : 0;
     bar.update({
       bgColor: style.bgColor,
-      width: inset ? `calc(100% - ${inset * 2}px)` : '100%',
-      marginLeft: inset,
-      marginRight: inset,
+      width: '100%',
+      // Sides are padding (inside the border box, so the tabs never move) and
+      // the bottom is a margin that reserves its own space.
+      paddingLeft: inset,
+      paddingRight: inset,
       marginBottom: inset,
       borderRadius: style.borderRadius ?? 0,
       backdropFilter: style.backdropFilter,
