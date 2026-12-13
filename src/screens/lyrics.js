@@ -109,6 +109,10 @@ const lyricsBody = (track, options = {}) => {
 
   const lineWidgets = [];
   let data = null;
+  let lastActive = -1;
+  // Timestamp of the last gesture that scrolled the list by hand: the Android
+  // app waits 4 s before following the song again, so reading ahead stays put.
+  let userScrolledAt = 0;
 
   const paintActive = () => {
     if (!data || data.status !== 'synced') return;
@@ -124,12 +128,41 @@ const lyricsBody = (track, options = {}) => {
         weight: index === active ? '700' : '600',
       });
     });
+    if (active === lastActive) return;
+    lastActive = active;
+    if (Date.now() - userScrolledAt < 4000) return;
+    // Follow the sung line: keep it ~38% from the top of the scroller, the
+    // same spot the Android app keeps visible (Scrollable.ensureVisible .38).
+    const line = lineWidgets[active];
+    const scroller = host.parentElement;
+    if (!line || !scroller || !line.isConnected) return;
+    const scrollerRect = scroller.getBoundingClientRect();
+    const lineRect = line.getBoundingClientRect();
+    const top = scroller.scrollTop + (lineRect.top - scrollerRect.top) - scroller.clientHeight * 0.38 + lineRect.height / 2;
+    scroller.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   };
+
+  host.onMount(() => {
+    // Wheel and touch are the person; `scroll` also fires for the smooth
+    // follow above, and listening to it would freeze the follow for 4 s.
+    const scroller = host.parentElement;
+    if (!scroller) return;
+    const markUserScroll = () => {
+      userScrolledAt = Date.now();
+    };
+    scroller.addEventListener('wheel', markUserScroll, { passive: true });
+    scroller.addEventListener('touchmove', markUserScroll, { passive: true });
+    host.onUnmount(() => {
+      scroller.removeEventListener('wheel', markUserScroll);
+      scroller.removeEventListener('touchmove', markUserScroll);
+    });
+  });
 
   const paint = () => {
     // `children` takes widgets, one level deep: a branch that maps lines has to
     // be spread into the list, never handed over as an array of its own.
     lineWidgets.length = 0;
+    lastActive = -1;
     let lines = [];
     if (data?.status === 'instrumental') {
       lines = [emptyState('music_note', t('lyricsInstrumental'), t('lyricsKindInstrumental'))];

@@ -2,7 +2,7 @@
 // transport controls and the four actions under them. A radio station gets the
 // live variant (no seek bar, station info). The queue and the sleep timer are
 // sheets over this screen.
-import { Container, Row, Column, Text, Icon, Slider, BottomSheet, goTo, goBack } from 'flet-box';
+import { Container, Row, Column, Text, Icon, Slider, BottomSheet, goTo, goBack, replace } from 'flet-box';
 import { tokens } from '../database/themes.js';
 import { t } from '../core/i18n.js';
 import { formatDuration, artistLabel, cleanTitle } from '../core/format.js';
@@ -10,7 +10,7 @@ import { library } from '../data/library.js';
 import { radioPlace } from '../data/radio.js';
 import { downloads } from '../data/downloads.js';
 import { player } from '../data/player.js';
-import { coverArt, iconButton, emptyState, toast } from '../ui/components.js';
+import { coverArt, iconButton, emptyState, primaryButton, toast } from '../ui/components.js';
 import { addToPlaylistSheet } from '../ui/sheets.js';
 import { trackMenu } from '../ui/trackMenu.js';
 
@@ -149,12 +149,49 @@ export const NowPlayingScreen = () => {
   const track = state.current;
 
   if (!track) {
-    return Column({
+    // Nothing playing: say it, and give the two doors every other screen
+    // opens with instead of a dead end with one back arrow.
+    const empty = Column({
       width: '100%',
       maxWidth: 640,
+      height: '100%',
       alignSelf: 'center',
-      children: [emptyState('music_note', t('karaokeNothingPlaying'), null, round('arrow_back', t('commonClose'), () => goTo('/'), { bg: tokens.surface2 }))],
+      children: [
+        Row({
+          width: '100%',
+          paddingLeft: 8,
+          paddingRight: 8,
+          children: [round('arrow_back', t('commonClose'), () => goTo('/'), { color: tokens.text, size: 40 })],
+        }),
+        Container({
+          width: '100%',
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          children: [
+            emptyState(
+              'music_note',
+              t('karaokeNothingPlaying'),
+              t('searchEmptyTitle'),
+              Row({
+                gap: 12,
+                justifyContent: 'center',
+                children: [
+                  primaryButton(t('shellSearch'), () => goTo('/buscar'), { icon: 'search' }),
+                  primaryButton(t('shellRadio'), () => goTo('/radio'), { icon: 'radio', variant: 'outlined' }),
+                ],
+              }),
+            ),
+          ],
+        }),
+      ],
     });
+    // If playback starts while this is on screen, show the real player.
+    const unsubscribe = player.subscribe((next) => {
+      if (next.current) replace('/reproduciendo');
+    });
+    empty.onUnmount(() => unsubscribe());
+    return empty;
   }
 
   const radio = track.source === 'radio';
