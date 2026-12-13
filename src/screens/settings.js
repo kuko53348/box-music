@@ -140,6 +140,39 @@ const appBarThemeSheet = () => {
   return sheet;
 };
 
+const NAV_THEMES = ['solid', 'glass', 'rounded'];
+
+const navThemeSheet = () => {
+  const host = Column({ width: '100%', gap: 4 });
+  const sheet = BottomSheet({ title: 'Barra lateral', backgroundColor: tokens.surface, content: host });
+  const paint = () => {
+    host.update({
+      children: NAV_THEMES.map((id) =>
+        Row({
+          width: '100%',
+          gap: 12,
+          padding: 16,
+          alignItems: 'center',
+          cursor: 'pointer',
+          onPress: () => {
+            settings.set({ navTheme: id });
+            if (typeof document !== 'undefined') document.body.dataset.nav = id;
+            paint();
+            sheet.close();
+          },
+          children: [
+            Text({ text: id, size: 16, color: tokens.text, flex: 1 }),
+            settings.get().navTheme === id ? Icon({ name: 'check', size: 20, color: tokens.accent }) : null,
+          ].filter(Boolean),
+        }),
+      ),
+    });
+  };
+  paint();
+  sheet.open();
+  return sheet;
+};
+
 const barThemeSheet = () => {
   const host = Column({ width: '100%', gap: 4 });
   const sheet = BottomSheet({ title: 'Barra inferior', backgroundColor: tokens.surface, content: host });
@@ -428,6 +461,7 @@ export const SettingsScreen = () => {
       settingRow('interests', 'Iconos', iconPackName(settings.get().iconPack), null, () => iconPackSheet()),
       settingRow('tune', 'Barra inferior', settings.get().barTheme || 'solid', null, () => barThemeSheet()),
       settingRow('web_asset', 'Barra superior', settings.get().appBarTheme || 'solid', null, () => appBarThemeSheet()),
+      settingRow('view_sidebar', 'Barra lateral', settings.get().navTheme || 'glass', null, () => navThemeSheet()),
       groupLabel(t('setHeaderBackup')),
       settingRow('download', t('backupExportTitle'), t('backupExportSubtitle'), null, downloadBackup),
       Container({ width: '100%', paddingLeft: 16, paddingRight: 16, paddingTop: 8, children: [importBackup(() => goTo('/ajustes'))] }),

@@ -171,12 +171,22 @@ export const navSidebar = () => {
     paddingTop: 16,
     paddingLeft: 12,
     paddingRight: 12,
-    borderRadius: 24,
-    bgColor: tokens.glass,
-    backdropFilter: 'blur(16px)',
-    border: `1px solid ${tokens.glassBorder}`,
     children: entries.map((entry) => entry.row),
   });
+
+  // The sidebar's own dress follows Ajustes → Barra lateral (same presets as
+  // the shell): solid, glass (blurred) or rounded.
+  const paintNavTheme = () => {
+    const theme = settings.get().navTheme || 'glass';
+    bar.update({
+      borderRadius: theme === 'rounded' ? 24 : 0,
+      bgColor: theme === 'glass' ? tokens.glass : tokens.surface,
+      backdropFilter: theme === 'glass' ? 'blur(16px)' : undefined,
+      border: theme === 'glass' ? `1px solid ${tokens.glassBorder}` : `1px solid ${tokens.border}`,
+    });
+  };
+  paintNavTheme();
+  const offNavTheme = settings.subscribe(paintNavTheme);
 
   // The adaptive Scaffold wraps this in a CollapsibleSideBar: when it
   // collapses (70 px) only the icons fit, so the labels hide and the rows
@@ -205,6 +215,7 @@ export const navSidebar = () => {
   bar.onUnmount(() => {
     observer.disconnect();
     unsubscribe();
+    offNavTheme();
   });
   return bar;
 };

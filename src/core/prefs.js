@@ -26,6 +26,7 @@ const DEFAULTS = {
   iconPack: 'filled',
   barTheme: 'solid',
   appBarTheme: 'solid',
+  navTheme: 'glass',
 };
 
 export const systemLang = () => {
