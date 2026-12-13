@@ -109,15 +109,34 @@ export const SearchScreen = () => {
 
   const resultsHost = Column({ width: '100%', gap: 4 });
   const headHost = Column({ width: '100%', gap: 8 });
+  // The waiting state fills the free height and centers its spinner. As a row
+  // stacked under the chips it sat glued to the top, which read as "nothing
+  // happened" on a tall screen.
+  const loadingHost = Container({
+    width: '100%',
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    visible: false,
+    children: [
+      Icon({ name: 'progress_activity', size: 20, color: tokens.accent }),
+      Text({ text: t('searchSearching'), size: 14, color: tokens.textDim }),
+    ],
+  });
 
   const tabsRow = () => {
     const tabs = TABS();
     return Container({
       width: '100%',
       borderBottom: `1px solid ${tokens.border}`,
+      // The four labels are 319 px wide with their gaps: at 320 (the floor)
+      // the last one was cut. The Android TabBar is `isScrollable`, so the
+      // strip scrolls sideways instead of clipping.
+      overflowX: 'auto',
       children: [
         Row({
-          width: '100%',
+          width: 'max-content',
           gap: 24,
           paddingLeft: 16,
           paddingRight: 16,
@@ -268,6 +287,8 @@ export const SearchScreen = () => {
   };
 
   const paintResults = () => {
+    loadingHost.update({ visible: false });
+    resultsHost.update({ visible: true });
     if (!results.length) {
       resultsHost.update({
         children: [
@@ -282,6 +303,8 @@ export const SearchScreen = () => {
   };
 
   const paintIdle = () => {
+    loadingHost.update({ visible: false });
+    resultsHost.update({ visible: true });
     headHost.update({ children: [] });
     const mine = library
       .known()
@@ -368,21 +391,8 @@ export const SearchScreen = () => {
     library.addSearch(text);
     const token = ++requestId;
     loading = true;
-    resultsHost.update({
-      children: [
-        Row({
-          width: '100%',
-          gap: 12,
-          padding: 24,
-          justifyContent: 'center',
-          alignItems: 'center',
-          children: [
-            Icon({ name: 'progress_activity', size: 20, color: tokens.accent }),
-            Text({ text: t('searchSearching'), size: 14, color: tokens.textDim }),
-          ],
-        }),
-      ],
-    });
+    loadingHost.update({ visible: true });
+    resultsHost.update({ visible: false, children: [] });
 
     if (scope !== 'youtube') {
       const mine = library.known().filter((track) => scout(track, text));
@@ -392,7 +402,9 @@ export const SearchScreen = () => {
           headHost.update({ children: [] });
           results = mine;
           searchCache.set(mine);
+          loadingHost.update({ visible: false });
           resultsHost.update({
+            visible: true,
             children: mine.length
               ? playRows(mine)
               : [emptyState('search_off', t('searchMineNoneTitle'), t('searchMineNoneText'))],
@@ -402,7 +414,9 @@ export const SearchScreen = () => {
       }
       if (mine.length) {
         headHost.update({ children: [] });
+        loadingHost.update({ visible: false });
         resultsHost.update({
+          visible: true,
           children: [
             sectionTitle(t('searchInYourMusic'), null, { paddingTop: 8, paddingBottom: 4, paddingLeft: 16, paddingRight: 16 }),
             ...playRows(mine.slice(0, 4)),
@@ -430,7 +444,9 @@ export const SearchScreen = () => {
     searchCache.set(results);
     if (!results.length) {
       headHost.update({ children: [] });
+      loadingHost.update({ visible: false });
       resultsHost.update({
+        visible: true,
         children: [
           emptyState(
             'cloud_off',
@@ -458,10 +474,11 @@ export const SearchScreen = () => {
   return Column({
     width: '100%',
     maxWidth: 640,
+    minHeight: '100%',
     alignSelf: 'center',
     paddingTop: 16,
     paddingBottom: 24,
     gap: 12,
-    children: [searchRow, chipsHost, headHost, resultsHost],
+    children: [searchRow, chipsHost, headHost, loadingHost, resultsHost],
   });
 };
