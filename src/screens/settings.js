@@ -11,7 +11,7 @@ import { ytDlp } from '../data/native.js';
 import { sectionTitle, settingRow, groupLabel, iconButton, toggle, toast } from '../ui/components.js';
 import { promptName, confirmDialog } from '../ui/sheets.js';
 
-const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.0.0';
 
 const rowSwitch = (icon, title, subtitle, value, onToggle) =>
   settingRow(icon, title, subtitle, toggle(value, onToggle, title));

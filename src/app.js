@@ -26,7 +26,7 @@ import {
   GroupScreen,
 } from './screens/library.js';
 import { PlaylistScreen, MixScreen } from './screens/playlist.js';
-import { SettingsScreen, BatteryScreen, AboutScreen } from './screens/settings.js';
+import { SettingsScreen, BatteryScreen, AboutScreen, APP_VERSION } from './screens/settings.js';
 import { NowPlayingScreen } from './screens/nowPlaying.js';
 import { LyricsScreen, KaraokeScreen } from './screens/lyrics.js';
 import { ArtistScreen, AlbumScreen } from './screens/artist.js';
@@ -114,7 +114,12 @@ settings.subscribe(() => {
 });
 
 // The error modal's issue button files the report in this app's repo.
-ensureErrorReporter({ githubRepo: 'kuko53348/dr-music-fletbox', frameworkRepo: 'kuko53348/flet-box' });
+ensureErrorReporter({
+  githubRepo: 'kuko53348/dr-music-fletbox',
+  frameworkRepo: 'kuko53348/flet-box',
+  appName: 'DR Music',
+  appVersion: APP_VERSION,
+});
 runApp(app, 'root');
 startGenreFinder();
 
