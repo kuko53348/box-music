@@ -146,6 +146,10 @@ export const SearchScreen = () => {
               cursor: 'pointer',
               onPress: () => {
                 tabId = item.id;
+                // The label colour and the underline are decided when the row
+                // is built: without rebuilding it the indicator stayed on the
+                // first tab while the content below changed.
+                headHost.update({ children: [tabsRow()] });
                 paintResults();
               },
               children: [
