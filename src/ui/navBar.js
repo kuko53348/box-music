@@ -80,10 +80,17 @@ export const navBar = () => {
     }[theme] || {};
     // No margin: the bar is 100% wide inside a fixed shell, so a margin
     // pushed it past the screen edge and the tabs looked deformed.
+    // A themed bar is an inset pill: the width loses exactly what the side
+    // margins add, so it never overflows, and it keeps its bottom breathing
+    // room. The solid bar is edge to edge, as the shell always was.
+    const inset = style.borderRadius ? 8 : 0;
     bar.update({
       bgColor: style.bgColor,
-      // Colors, blur and glow only: the bar's box (width, height, radius)
-      // stays the shell's, so the five tabs never move.
+      width: inset ? `calc(100% - ${inset * 2}px)` : '100%',
+      marginLeft: inset,
+      marginRight: inset,
+      marginBottom: inset,
+      borderRadius: style.borderRadius ?? 0,
       backdropFilter: style.backdropFilter,
       borderTop: style.border || `1px solid ${tokens.border}`,
       boxShadow: style.boxShadow,
