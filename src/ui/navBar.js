@@ -120,6 +120,9 @@ export const navSidebar = () => {
     });
   };
 
+  // Floating glass panel: translucent surface, blurred backdrop and a rounded
+  // outline, so the rail reads as a card on both the wide sidebar and the
+  // phone drawer instead of a flat strip.
   const bar = Column({
     width: '100%',
     height: '100%',
@@ -127,8 +130,10 @@ export const navSidebar = () => {
     paddingTop: 16,
     paddingLeft: 12,
     paddingRight: 12,
-    bgColor: tokens.surface,
-    borderRight: `1px solid ${tokens.border}`,
+    borderRadius: 24,
+    bgColor: tokens.glass,
+    backdropFilter: 'blur(16px)',
+    border: `1px solid ${tokens.glassBorder}`,
     children: entries.map((entry) => entry.row),
   });
 

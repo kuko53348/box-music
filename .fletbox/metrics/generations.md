@@ -141,3 +141,9 @@ findings back.
 | 2026-12-13T16:38:01.338Z | dr-music-fletbox | ✗ | types | TYPE_ERROR |
 | 2026-12-13T16:38:11.346Z | dr-music-fletbox | ✗ | types | TYPE_ERROR |
 | 2026-12-13T16:38:22.121Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T16:39:16.269Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T16:42:30.907Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T16:43:04.646Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T16:43:41.350Z | dr-music-fletbox | ✗ | surface | INVENTED_PROP |
+| 2026-12-13T16:43:50.594Z | dr-music-fletbox | ✗ | surface | INVENTED_PROP |
+| 2026-12-13T16:44:00.599Z | dr-music-fletbox | ✓ | — | — |
