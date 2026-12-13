@@ -11,6 +11,9 @@ import android.os.Build;
 import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 import androidx.activity.result.ActivityResult;
 
 import com.getcapacitor.JSArray;
@@ -45,6 +48,8 @@ public class MediaLibraryPlugin extends Plugin {
 
     private static final String AUDIO = "audio";
     private static final String COLUMN_DURATION = "duration";
+
+    private final ExecutorService executor = Executors.newCachedThreadPool();
 
     /** The permission aliases one scan needs. */
     private String[] aliasesFor(String type) {
