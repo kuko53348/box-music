@@ -78,13 +78,14 @@ export const navBar = () => {
       bounce: { bgColor: tokens.surface, borderRadius: 24, backdropFilter: undefined, border: `1px solid ${tokens.border}`, boxShadow: undefined, margin: 8 },
       spotlight: { bgColor: tokens.surface2, borderRadius: 999, backdropFilter: undefined, border: `1px solid ${tokens.border}`, boxShadow: `0 -8px 24px ${tokens.accentSoft}`, margin: 8 },
     }[theme] || {};
+    // No margin: the bar is 100% wide inside a fixed shell, so a margin
+    // pushed it past the screen edge and the tabs looked deformed.
     bar.update({
       bgColor: style.bgColor,
       borderRadius: style.borderRadius ?? 0,
       backdropFilter: style.backdropFilter,
       borderTop: style.border || `1px solid ${tokens.border}`,
       boxShadow: style.boxShadow,
-      margin: style.margin ?? 0,
       transition: 'background-color 200ms ease, border-radius 200ms ease',
     });
   };
