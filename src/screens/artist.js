@@ -109,7 +109,13 @@ export const ArtistScreen = () => {
 export const AlbumScreen = () => {
   const params = useParams() || {};
   const name = decodeURIComponent(String(params.name || ''));
-  const tracks = searchCache.get().filter((track) => String(track.album || '') === name);
+  // The search cache is memory only: on a reload or a shared link it is empty
+  // and the album read as "no songs" while the library still had them. Merge
+  // it with what the library knows, like the artist page does.
+  const cached = searchCache.get().filter((track) => String(track.album || '') === name);
+  const owned = library.known().filter((track) => String(track.album || '') === name);
+  const seen = new Set();
+  const tracks = [...cached, ...owned].filter((track) => track && seen.add(track.id));
   const subtitle = tracks.length ? artistLabel(tracks[0].artist) : '';
   return detail({
     title: name,
