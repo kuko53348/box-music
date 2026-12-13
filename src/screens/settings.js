@@ -125,6 +125,8 @@ const backupPayload = () => {
 };
 
 const downloadBackup = () => {
+  // The framework has no file-download widget, so this is the one place the
+  // app builds a Blob and clicks an anchor (same as the framework's Image.save).
   try {
     const data = JSON.stringify(backupPayload());
     const blob = new Blob([data], { type: 'application/json' });
