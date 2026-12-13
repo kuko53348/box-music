@@ -80,6 +80,9 @@ export const navSidebar = () => {
   const entries = items.map((item) => {
     const icon = Icon({ name: item.icon, size: 22, color: tokens.textFaint });
     const label = Text({ text: item.label, size: 14, weight: '500', color: tokens.textFaint, lineClamp: 1 });
+    // Same hover hint as a drawer button: tinted while the pointer is over it
+    // and not selected, in both the expanded sidebar and the narrow rail.
+    let active = false;
     const row = Row({
       width: '100%',
       height: 44,
@@ -89,16 +92,26 @@ export const navSidebar = () => {
       borderRadius: 999,
       alignItems: 'center',
       cursor: 'pointer',
+      transition: 'background-color 120ms ease',
+      onHover: (event) => {
+        const el = /** @type {HTMLElement} */ (event?.currentTarget);
+        if (!active && el) el.style.backgroundColor = tokens.hover;
+      },
+      onHoverEnd: (event) => {
+        const el = /** @type {HTMLElement} */ (event?.currentTarget);
+        if (!active && el) el.style.backgroundColor = 'transparent';
+      },
       onPress: () => goTo(item.route),
       'aria-label': item.label,
       children: [icon, label],
     });
-    return { item, row, icon, label };
+    return { item, row, icon, label, setActive: (value) => { active = value; } };
   });
 
   const paint = (path) => {
-    entries.forEach(({ item, row, icon, label }) => {
+    entries.forEach(({ item, row, icon, label, setActive }) => {
       const active = item.match(path);
+      setActive(active);
       row.update({ bgColor: active ? tokens.accentSoft : 'transparent' });
       icon.update({ name: item.icon, size: 22, color: active ? tokens.accent : tokens.textFaint, fill: active });
       label.update({ color: active ? tokens.text : tokens.textFaint, weight: active ? '600' : '500' });
