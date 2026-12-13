@@ -4,6 +4,7 @@
 // Invidious instance, so the port still works from a plain `npm run dev`.
 import { settings } from '../core/prefs.js';
 import { parseYoutubeTitle, longLabel, formatDuration } from '../core/format.js';
+import { ytDlp } from './native.js';
 
 const INVIDIOUS = 'https://yt.chocolatemoo53.com';
 const ENGINE_TIMEOUT = 9000;
@@ -66,6 +67,28 @@ export const searchYoutube = async(query, limit = 20) => {
   const text = String(query || '').trim();
   if (!text) return { items: [], source: 'none' };
 
+  // The APK has no Node sidecar: its yt-dlp is the native plugin.
+  const native = ytDlp();
+  if (native) {
+    try {
+      const result = await native.search({ query: text, limit });
+      const data = JSON.parse(result?.json || '{}');
+      const items = (data.entries || [])
+        .filter((entry) => entry && String(entry.id || '').length === 11)
+        .map((entry) =>
+          toTrack({
+            ...entry,
+            // yt-dlp names the channel differently per command.
+            author: entry.author || entry.channel || entry.uploader,
+            videoThumbnails: entry.thumbnails || [],
+          }),
+        );
+      if (items.length) return { items, source: 'native' };
+    } catch {
+      // fall through to the public instance
+    }
+  }
+
   if (await engineHealth()) {
     try {
       const data = await request(`${engineBase()}/api/search?q=${encodeURIComponent(text)}&limit=${limit}`, ENGINE_TIMEOUT);
@@ -94,6 +117,17 @@ export const searchYoutube = async(query, limit = 20) => {
 export const streamUrl = async(track) => {
   const id = String(track?.id || '');
   if (!id) throw new Error('missing id');
+  const native = ytDlp();
+  if (native) {
+    try {
+      const result = await native.resolve({ id });
+      const data = JSON.parse(result?.json || '{}');
+      const url = data?.url || (data?.formats || []).find((format) => format?.url)?.url;
+      if (url) return url;
+    } catch {
+      // fall through to the public instance
+    }
+  }
   if (await engineHealth()) {
     try {
       const data = await request(`${engineBase()}/api/stream?id=${encodeURIComponent(id)}`, 20000);

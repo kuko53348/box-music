@@ -8,6 +8,7 @@ import { engineHealth } from './youtube.js';
 import { settings } from '../core/prefs.js';
 import { localFiles } from './local.js';
 import { library, slimTrack } from './library.js';
+import { ytDlp, fileSrc } from './native.js';
 
 const keyFor = (id) => `dl:${id}`;
 const tasks = new Map();
@@ -56,6 +57,10 @@ export const downloads = {
   /** A downloaded track is a local file for the player. */
   async urlFor(track) {
     if (!track || !library.isDownloaded(track.id)) return null;
+    const entry = library.get().downloads.find((item) => item.id === track.id);
+    // The APK's yt-dlp writes a real file: the WebView reads it through
+    // Capacitor's file server, not from IndexedDB.
+    if (entry?.localUri?.startsWith('native:')) return fileSrc(entry.localUri.slice(7));
     return localFiles.urlFor(keyFor(track.id));
   },
 
@@ -115,6 +120,17 @@ const downloadOne = async(track) => {
   task.status = 'downloading';
   emit();
   try {
+    const native = ytDlp();
+    if (native) {
+      const result = await native.download({ id: track.id, title: track.title || track.id, artist: track.artist || '' });
+      if (!result?.ok) throw new Error('download');
+      library.addDownload({ ...track, localUri: 'native:' + result.path });
+      task.status = 'done';
+      task.progress = 100;
+      emit();
+      messages.emit(t('dlDoneMessage', { title: track.title }));
+      return;
+    }
     const up = await engineHealth();
     if (!up) throw new Error(t('updateOffline'));
     const response = await fetch(`${engineBase()}/api/download?id=${encodeURIComponent(track.id)}`, {

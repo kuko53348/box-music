@@ -89,3 +89,9 @@ findings back.
 | 2026-12-13T15:04:41.273Z | dr-music-fletbox | ✓ | — | — |
 | 2026-12-13T15:05:20.592Z | dr-music-fletbox | ✓ | — | — |
 | 2026-12-13T15:07:35.527Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T15:11:54.591Z | dr-music-fletbox | ✗ | format, types | FORMAT_NEEDED, TYPE_ERROR |
+| 2026-12-13T15:12:02.935Z | dr-music-fletbox | ✗ | format, types | FORMAT_NEEDED, TYPE_ERROR |
+| 2026-12-13T15:12:20.612Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T15:13:03.756Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T15:13:44.141Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T15:14:36.720Z | dr-music-fletbox | ✓ | — | — |

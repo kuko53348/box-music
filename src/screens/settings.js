@@ -7,6 +7,7 @@ import { t } from '../core/i18n.js';
 import { library } from '../data/library.js';
 import { settings } from '../core/prefs.js';
 import { engineHealth } from '../data/youtube.js';
+import { ytDlp } from '../data/native.js';
 import { sectionTitle, settingRow, groupLabel, iconButton, toggle, toast } from '../ui/components.js';
 import { promptName, confirmDialog } from '../ui/sheets.js';
 
@@ -223,6 +224,23 @@ export const SettingsScreen = () => {
   const updateEngine = () => {
     engine = { up: null, at: 0 };
     paintEngine();
+    // In the APK this is the OTA part: yt-dlp downloads its latest release.
+    const native = ytDlp();
+    if (native) {
+      native
+        .update()
+        .then((result) => {
+          engine = { up: Boolean(result?.ok), at: Date.now() };
+          paintEngine();
+          toast(result?.ok ? t('setAllReady') : t('radioLoadError'), result?.ok ? 'success' : 'warning');
+        })
+        .catch (() => {
+          engine = { up: false, at: Date.now() };
+          paintEngine();
+          toast(t('radioLoadError'), 'warning');
+        });
+      return;
+    }
     engineHealth(true).then((up) => {
       engine = { up, at: Date.now() };
       paintEngine();
@@ -231,10 +249,24 @@ export const SettingsScreen = () => {
   };
 
   paintEngine();
-  engineHealth().then((up) => {
-    engine = { up, at: Date.now() };
-    paintEngine();
-  });
+  const nativeEngine = ytDlp();
+  if (nativeEngine) {
+    nativeEngine
+      .version()
+      .then((result) => {
+        engine = { up: Boolean(result?.ok), at: Date.now() };
+        paintEngine();
+      })
+      .catch (() => {
+        engine = { up: false, at: Date.now() };
+        paintEngine();
+      });
+  } else {
+    engineHealth().then((up) => {
+      engine = { up, at: Date.now() };
+      paintEngine();
+    });
+  }
 
   const youtubeCard = Container({
     width: '100%',
