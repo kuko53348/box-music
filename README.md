@@ -42,6 +42,14 @@ step de framework).
 - `radio-browser.info` para radio y `lrclib.net` para letras.
 - IndexedDB para archivos locales y descargas.
 
+## Limitaciones en el APK
+
+El motor de YouTube (yt-dlp) es un sidecar de Node: corre en el navegador de
+escritorio (`npm run dev`) pero no dentro del APK. En el APK la app usa la
+fuente pública de respaldo para buscar y **las descargas no están disponibles**
+hasta que exista un puente nativo de yt-dlp (plugin de Capacitor) con su
+actualización tipo OTA, como hace la app Flutter original con youtubedl-android.
+
 ## Cómo correr
 
 ```bash
