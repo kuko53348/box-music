@@ -169,8 +169,8 @@ export const navSidebar = () => {
   // Theme and palette controls, in their own pills right under the app icon:
   // sun = light, moon = dark, palette = the app's background.
   const themeEntries = [
-    { id: 'light', icon: 'light_mode', label: 'Tema claro' },
-    { id: 'dark', icon: 'dark_mode', label: 'Tema oscuro' },
+    { id: 'light', icon: 'light_mode', label: 'Light' },
+    { id: 'dark', icon: 'dark_mode', label: 'Dark' },
   ].map((entry) => ({
     ...entry,
     ...railButton(entry.icon, entry.label, () => {
@@ -185,7 +185,7 @@ export const navSidebar = () => {
     });
   };
   paintTheme();
-  const paletteEntry = railButton('palette', 'Cambiar fondo', () => railBackgroundSheet());
+  const paletteEntry = railButton('palette', 'BG Color', () => railBackgroundSheet());
 
   // The app's own mark sits in the top row (the original height), and it is
   // what expands the sidebar with the labels when the rail is collapsed.
@@ -230,6 +230,16 @@ export const navSidebar = () => {
   // the active one becomes a circle. Watching the sidebar's own width covers
   // both the pin toggle and the collapse chevron.
   const layout = (narrow) => {
+    [...themeEntries, paletteEntry].forEach(({ el, textEl }) => {
+      el.update({
+        width: narrow ? 44 : '100%',
+        justifyContent: narrow ? 'center' : 'flex-start',
+        paddingLeft: narrow ? 0 : 16,
+        paddingRight: narrow ? 0 : 12,
+        gap: narrow ? 0 : 12,
+      });
+      textEl.update({ visible: !narrow });
+    });
     entries.forEach(({ row, label }) => {
       row.update({
         width: narrow ? 44 : '100%',
@@ -274,19 +284,23 @@ export const navSidebar = () => {
 
 const railButton = (icon, label, onPress) => {
   const iconEl = Icon({ name: icon, size: 22, color: tokens.textFaint });
-  const el = Container({
-    width: 44,
+  const textEl = Text({ text: label, size: 14, weight: '500', color: tokens.textFaint, lineClamp: 1 });
+  const el = Row({
+    width: '100%',
     height: 44,
+    gap: 12,
+    paddingLeft: 16,
+    paddingRight: 12,
     borderRadius: 999,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     cursor: 'pointer',
     'aria-label': label,
     onPress,
-    children: [iconEl],
+    children: [iconEl, textEl],
   });
   // The rail is icons only: the missing text is the hover/focus bubble.
-  return { el: Tooltip({ text: label, position: 'right', child: el }), iconEl };
+  return { el: Tooltip({ text: label, position: 'right', child: el }), iconEl, textEl };
 };
 
 /** The app's backgrounds, as a sheet: the rail's palette button uses it. */
