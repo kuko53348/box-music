@@ -153,8 +153,10 @@ export const navSidebar = () => {
     entries.forEach(({ item, row, icon, label, setActive }) => {
       const active = item.match(path);
       setActive(active);
-      row.update({ bgColor: active ? tokens.accentSoft : 'transparent' });
-      icon.update({ name: item.icon, size: 22, color: active ? tokens.accent : tokens.textFaint, fill: active });
+      // The active tab is a filled circle with the icon knocked out, like the
+      // reference rail; the rest stay plain.
+      row.update({ bgColor: active ? tokens.accent : 'transparent' });
+      icon.update({ name: item.icon, size: 22, color: active ? tokens.accentInk : tokens.textFaint, fill: active });
       label.update({ color: active ? tokens.text : tokens.textFaint, weight: active ? '600' : '500' });
       if (active) row.setAttribute('aria-current', 'page');
       else row.removeAttribute('aria-current');
