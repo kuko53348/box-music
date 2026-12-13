@@ -365,12 +365,20 @@ export const emptyState = (icon, title, text, action) =>
  * and these rows already say the label on the left.
  */
 export const toggle = (value, onChange, label) => {
-  const knob = Container({ width: 18, height: 18, borderRadius: 999 });
+  // The knob slides with translateX + a CSS transition; justifyContent only
+  // swaps it instantly, which is why the switch "jumped" with no animation.
+  const knob = Container({
+    width: 18,
+    height: 18,
+    borderRadius: 999,
+    transition: 'transform 160ms ease, background-color 160ms ease',
+  });
   const track = Container({
     width: 40,
     height: 26,
     padding: 4,
     borderRadius: 999,
+    transition: 'background-color 160ms ease, border-color 160ms ease',
     children: [knob],
   });
   let on = Boolean(value);
@@ -392,9 +400,12 @@ export const toggle = (value, onChange, label) => {
     track.update({
       bgColor: on ? tokens.accent : tokens.surface3,
       border: `1px solid ${on ? tokens.accent : tokens.border}`,
-      justifyContent: on ? 'flex-end' : 'flex-start',
+      justifyContent: 'flex-start',
     });
-    knob.update({ bgColor: on ? tokens.accentInk : tokens.textDim });
+    knob.update({
+      bgColor: on ? tokens.accentInk : tokens.textDim,
+      transform: on ? 'translateX(14px)' : 'translateX(0)',
+    });
     control.setAttribute('aria-checked', on ? 'true' : 'false');
     control.setAttribute('role', 'switch');
   };
