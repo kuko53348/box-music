@@ -127,32 +127,44 @@ const lyricsBody = (track, options = {}) => {
   };
 
   const paint = () => {
+    // `children` takes widgets, one level deep: a branch that maps lines has to
+    // be spread into the list, never handed over as an array of its own.
+    lineWidgets.length = 0;
+    let lines = [];
+    if (data?.status === 'instrumental') {
+      lines = [emptyState('music_note', t('lyricsInstrumental'), t('lyricsKindInstrumental'))];
+    } else if (data?.status === 'none') {
+      lines = [
+        Row({
+          width: '100%',
+          justifyContent: 'center',
+          children: [
+            emptyState(
+              'lyrics',
+              t('lyricsNone'),
+              t('lyricsUnavailable'),
+              iconButton('refresh', t('lyricsFetchAgain'), () => load(true)),
+            ),
+          ],
+        }),
+      ];
+    } else if (data?.status === 'plain') {
+      lines = data.plain
+        .split('\n')
+        .filter((line) => line.trim())
+        .map((line) =>
+          Text({ text: line, size: karaoke ? 24 : 18, weight: '600', color: tokens.textDim, lineHeight: 1.4 }),
+        );
+    } else if (data?.status === 'synced') {
+      lines = data.lines.map((line) => {
+        const widget = Text({ text: line.text, size: karaoke ? 32 : 24, weight: '600', color: tokens.textDim, lineHeight: 1.3 });
+        lineWidgets.push(widget);
+        return widget;
+      });
+    }
     host.update({
       children: [
-        data?.status === 'instrumental'
-          ? emptyState('music_note', t('lyricsInstrumental'), t('lyricsKindInstrumental'))
-          : data?.status === 'none'
-            ? Row({
-                width: '100%',
-                justifyContent: 'center',
-                children: [
-                  emptyState(
-                    'lyrics',
-                    t('lyricsNone'),
-                    t('lyricsUnavailable'),
-                    iconButton('refresh', t('lyricsFetchAgain'), () => load(true)),
-                  ),
-                ],
-              })
-            : data?.status === 'plain'
-              ? data.plain.split('\n').filter((line) => line.trim()).map((line) =>
-                  Text({ text: line, size: karaoke ? 24 : 18, weight: '600', color: tokens.textDim, lineHeight: 1.4 }),
-                )
-              : data.lines.map((line) => {
-                  const widget = Text({ text: line.text, size: karaoke ? 32 : 24, weight: '600', color: tokens.textDim, lineHeight: 1.3 });
-                  lineWidgets.push(widget);
-                  return widget;
-                }),
+        ...lines,
         Text({ text: t('lyricsSource'), size: 12, color: tokens.textFaint, align: 'center', paddingTop: 16 }),
       ],
     });
