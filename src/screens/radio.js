@@ -86,7 +86,11 @@ export const playStations = (stations, index) => {
   const station = stations[index];
   if (!station) return;
   library.addStationRecent(station);
-  player.playStation(radio.toTrack(station), stations.map(radio.toTrack));
+  // The index is the one of the row that was pressed: playStation() looked the
+  // track up with indexOf() over fresh objects, which never matches, so every
+  // row started the queue at station 0 and the player never changed.
+  const tracks = stations.map(radio.toTrack);
+  player.playQueue(tracks, Math.max(0, Math.min(index, tracks.length - 1)), 'radio');
 };
 
 export const stationTile = (station, list, index, options = {}) => {
@@ -311,12 +315,48 @@ export const RadioScreen = () => {
     chipsHost.update({ children: [row(LATIN), row(WORLD)] });
   };
 
+  // Radio Browser pages at 80: a full page means there may be more.
+  const loadMore = async() => {
+    if (!results || results.length < 80) return;
+    const token = loadId;
+    const code = worldwide ? null : country;
+    try {
+      const list = picked
+        ? await radio.byTag(picked.tags, code, results.length)
+        : await radio.search(query, code, results.length);
+      if (token !== loadId) return;
+      const seen = new Set(results.map((station) => station.uuid));
+      results = [...results, ...list.filter((station) => seen.add(station.uuid))];
+      paintResults(results);
+    } catch {
+      toast(t('radioLoadErrorRetry'), 'warning');
+    }
+  };
+
   const paintResults = (stations) => {
     if (!stations.length) {
       resultsHost.update({ children: [emptyState('radio', t('radioNoResults'), t('radioLoadErrorRetry'))] });
       return;
     }
-    resultsHost.update({ children: stations.map((station, index) => stationTile(station, stations, index)) });
+    const rows = stations.map((station, index) => stationTile(station, stations, index));
+    if (stations === results && stations.length >= 80) {
+      rows.push(
+        Row({
+          width: '100%',
+          gap: 8,
+          padding: 16,
+          justifyContent: 'center',
+          alignItems: 'center',
+          cursor: 'pointer',
+          onPress: loadMore,
+          children: [
+            Icon({ name: 'expand_more', size: 18, color: tokens.accent }),
+            Text({ text: t('playMore'), size: 14, weight: '600', color: tokens.accent }),
+          ],
+        }),
+      );
+    }
+    resultsHost.update({ children: rows });
   };
 
   const paintSearchHead = () => {

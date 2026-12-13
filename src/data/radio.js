@@ -61,9 +61,9 @@ const unique = (stations) => {
 };
 
 /** Radio Browser returns a crowd for a tag; 80 is what the original keeps. */
-const searchPath = async(query, limit = 80) =>
+const searchPath = async(query, limit = 80, offset = 0) =>
   unique(
-    ((await get('/json/stations/search', { order: 'clickcount', reverse: 'true', limit: String(limit), ...query })) || [])
+    ((await get('/json/stations/search', { order: 'clickcount', reverse: 'true', limit: String(limit), offset: String(offset), ...query })) || [])
       .map(mapStation),
   );
 
@@ -82,15 +82,15 @@ export const radio = {
   },
 
   /** Most listened stations of a country. */
-  top(countryCode = 'CO') {
-    return searchPath({ countrycode: countryCode });
+  top(countryCode = 'CO', offset = 0) {
+    return searchPath({ countrycode: countryCode }, 80, offset);
   },
 
   /** Genre tags, optionally limited to a country. */
-  async byTag(tags, countryCode) {
+  async byTag(tags, countryCode, offset = 0) {
     const list = Array.isArray(tags) ? tags : [tags];
     const groups = await Promise.all(
-      list.filter(Boolean).map((tag) => searchPath({ tag, ...(countryCode ? { countrycode: countryCode } : {}) })),
+      list.filter(Boolean).map((tag) => searchPath({ tag, ...(countryCode ? { countrycode: countryCode } : {}) }, 80, offset)),
     );
     if (groups.length === 1) return groups[0];
     const seen = new Set();
@@ -101,8 +101,8 @@ export const radio = {
       .slice(0, 80);
   },
 
-  search(text, countryCode) {
-    return searchPath({ name: text, ...(countryCode ? { countrycode: countryCode } : {}) });
+  search(text, countryCode, offset = 0) {
+    return searchPath({ name: text, ...(countryCode ? { countrycode: countryCode } : {}) }, 80, offset);
   },
 
   /** Random stations for "Sorpréndeme", filtered to codecs a browser plays. */

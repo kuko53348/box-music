@@ -258,7 +258,13 @@ export const player = {
 
   /** The radio screen already converted stations to tracks. */
   playStation(track, tracks = [track]) {
-    return player.playQueue(tracks, Math.max(0, tracks.indexOf(track)), 'radio');
+    // By identity first, then by id: callers map the list to fresh objects,
+    // so indexOf() alone always returned -1 and started at the first station.
+    const index = Math.max(
+      0,
+      tracks.findIndex((item) => item === track || (item?.id && item.id === track?.id)),
+    );
+    return player.playQueue(tracks, index, 'radio');
   },
 
   clear() {
