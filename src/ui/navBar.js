@@ -89,8 +89,8 @@ export const navBar = () => {
       width: '100%',
       // The bar always keeps lateral air (the tabs never touch the screen
       // edge); a themed preset adds its radius and a bottom margin.
-      paddingLeft: 8,
-      paddingRight: 8,
+      paddingLeft: 16,
+      paddingRight: 16,
       marginBottom: inset,
       borderRadius: style.borderRadius ?? 0,
       backdropFilter: style.backdropFilter,
