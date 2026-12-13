@@ -127,3 +127,7 @@ findings back.
 | 2026-12-13T16:21:10.276Z | dr-music-fletbox | ✓ | — | — |
 | 2026-12-13T16:26:17.110Z | dr-music-fletbox | ✓ | — | — |
 | 2026-12-13T16:26:42.546Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T16:27:45.280Z | dr-music-fletbox | ✓ | — | — |
+| 2026-12-13T16:29:12.606Z | dr-music-fletbox | ✗ | api, types, surface | UNKNOWN_PROP, TYPE_ERROR, INVENTED_PROP |
+| 2026-12-13T16:29:22.016Z | dr-music-fletbox | ✗ | api, types, surface | UNKNOWN_PROP, TYPE_ERROR, INVENTED_PROP |
+| 2026-12-13T16:29:35.933Z | dr-music-fletbox | ✓ | — | — |
