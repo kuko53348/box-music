@@ -257,7 +257,9 @@ export const globeHeart = (options = {}) => {
     const dx = event.clientX - dragging.x;
     const dy = event.clientY - dragging.y;
     dragging.moved = Math.max(dragging.moved, Math.hypot(dx, dy));
-    view.lon = dragging.lon + (dx / radius) * 1.1;
+    // Sideways is inverted: the map follows the finger the other way round,
+    // which is what a sphere under the palm feels like.
+    view.lon = dragging.lon - (dx / radius) * 1.1;
     view.lat = clamp(dragging.lat + (dy / radius) * 1.1, -1.35, 1.35);
     schedule();
   };
