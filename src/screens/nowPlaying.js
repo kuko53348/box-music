@@ -383,7 +383,11 @@ export const NowPlayingScreen = () => {
     const current = snapshot.current;
     if (!current) return;
     if (current.id !== track.id) {
-      goTo('/reproduciendo');
+      // Remount for the new track without pushing the same route again:
+      // goTo() would stack one '/reproduciendo' per skip, and the back
+      // arrow would spend one tap per duplicate before leaving the player
+      // (with the tabs hidden all the while).
+      replace('/reproduciendo');
       return;
     }
     const total = Math.max(1, snapshot.duration || current.duration || 0);
