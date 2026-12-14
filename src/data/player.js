@@ -4,6 +4,7 @@
 import { Audio } from 'flet-box';
 import { settings } from '../core/prefs.js';
 import { createEmitter } from '../core/emitter.js';
+import { artistLabel } from '../core/format.js';
 import { streamUrl } from './youtube.js';
 import { localFiles } from './local.js';
 import { eqUrlFor } from './equalizer.js';
@@ -59,6 +60,10 @@ export const audioWidget = () => {
     onPlay: () => emit({ playing: true, loading: false, error: null }),
     onPause: () => emit({ playing: false }),
     onEnd: () => player.handleEnded(),
+    // Lock-screen controls: the framework widget wires Media Session; the
+    // queue stays ours.
+    onPreviousTrack: () => player.prev(),
+    onNextTrack: () => player.next(),
   });
   audio.hidden = true;
   return audio;
@@ -146,6 +151,12 @@ export const player = {
       const src = resolved.owned ? await eqUrlFor(resolved.url, resolved.cacheKey) : resolved.url;
       if (token !== playToken) return;
       widget.update({ src });
+      // Lock-screen widget metadata for this track (Media Session).
+      widget.update({
+        mediaTitle: track.title || '',
+        mediaArtist: artistLabel(track.artist),
+        mediaArtwork: track.thumbnail || '',
+      });
       widget.currentTime = 0;
       widget.volume = state.volume;
       await widget.play();
