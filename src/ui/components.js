@@ -229,7 +229,33 @@ const likeButton = (track, { size = 20 } = {}) => {
  * multi-select row (check mark, tinted ground) whose press toggles instead
  * of playing. `onLongPress` fires after a 450 ms hold that did not turn
  * into a scroll, and consumes that press so the row does not also play.
+ *
+ * The consumption cannot live only on the tile instance: entering selection
+ * mode rebuilds the list, so the release click lands on the NEW tile (whose
+ * own flag is clear) and used to uncheck the row the long-press had just
+ * checked. A capture-phase document listener therefore swallows the click
+ * that closes a long-press gesture, whichever tile is under the finger.
  */
+let consumedClickPointer = null;
+let consumedClickArmed = false;
+const armConsumedClick = (pointerId) => {
+  consumedClickPointer = pointerId ?? null;
+  consumedClickArmed = true;
+};
+let consumedClickListenerReady = false;
+const ensureConsumedClickListener = () => {
+  if (consumedClickListenerReady || typeof document === 'undefined') return;
+  consumedClickListenerReady = true;
+  document.addEventListener('click', (event) => {
+    if (!consumedClickArmed) return;
+    if (consumedClickPointer !== null && event.pointerId !== undefined && event.pointerId !== consumedClickPointer) return;
+    consumedClickArmed = false;
+    consumedClickPointer = null;
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation?. ();
+  }, { capture: true });
+};
 export const trackTile = (track, options = {}) => {
   const { onPress, onLongPress, trailing, showLike = false, subtitle, onMenu, owned = false, coverSize = 48, selected } = options;
   let longPressTimer = null;
@@ -298,6 +324,7 @@ export const trackTile = (track, options = {}) => {
   });
 
   if (onLongPress) {
+    ensureConsumedClickListener();
     const clearLongPress = () => {
       if (longPressTimer) clearTimeout(longPressTimer);
       longPressTimer = null;
@@ -309,6 +336,7 @@ export const trackTile = (track, options = {}) => {
         longPressTimer = null;
         if (!tile.isConnected) return;
         pressConsumed = true;
+        armConsumedClick(event.pointerId);
         onLongPress(event);
       }, 450);
     });

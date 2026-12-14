@@ -32,7 +32,7 @@ export const navBar = () => {
     const label = Text({ text: item.label, size: 12, weight: '500', color: tokens.textFaint, lineClamp: 1 });
     const button = Column({
       flex: 1,
-      height: 64,
+      height: 76,
       gap: 4,
       alignItems: 'center',
       justifyContent: 'center',
@@ -59,7 +59,7 @@ export const navBar = () => {
 
   const bar = Row({
     width: '100%',
-    height: 64,
+    height: 76,
     alignItems: 'center',
     bgColor: tokens.surface,
     borderTop: `1px solid ${tokens.border}`,

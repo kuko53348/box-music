@@ -243,6 +243,8 @@ export const NowPlayingScreen = () => {
   let dragging = null;
   let waveform = null;
   let waveformFor = null;
+  let slider = null;
+  let sliderFor = null;
   // Peaks for the waveform strip: an array when ready, null when decoding
   // failed (the plain slider stays), undefined while pending or not owned.
   const ensurePeaks = (current) => {
@@ -278,7 +280,7 @@ export const NowPlayingScreen = () => {
   // flex: 1 and centered: the artwork owns the free height, like the
   // Expanded(Center(artwork)) of the Android screen, so the controls sit on
   // the bottom edge instead of everything hugging the top.
-  const coverHost = Container({ width: '100%', flex: 1, alignItems: 'center', justifyContent: 'center' });
+  const coverHost = Container({ width: '100%', flex: 1, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 8 });
   const title = Text({ text: cleanTitle(track.title), size: 24, weight: '700', color: tokens.text, lineClamp: 2, flex: 1 });
   const subtitle = Text({
     text: radio ? radioPlace(track.station) : artistLabel(track.artist),
@@ -316,7 +318,13 @@ export const NowPlayingScreen = () => {
     shuffle.update({ children: [Icon({ name: 'shuffle', size: 26, color: on ? tokens.accent : tokens.textDim })] });
   }, { color: tokens.textDim });
 
-  const playButton = round('pause', t('playPause'), () => player.toggle(), { size: 76, bg: tokens.text, color: tokens.background, iconSize: 34 });
+  const playButton = round('pause', t('playPause'), () => {
+    const snap = player.get();
+    // After a failed resolve, play retries it (fresh stream URL) instead of
+    // toggling an element that has nothing loaded.
+    if (snap.error && snap.current) player.playIndex(snap.index);
+    else player.toggle();
+  }, { size: 76, bg: tokens.text, color: tokens.background, iconSize: 34 });
 
   const repeat = round('repeat', 'repeat', () => {
     const mode = player.cycleRepeat();
@@ -393,7 +401,9 @@ export const NowPlayingScreen = () => {
     const total = Math.max(1, snapshot.duration || current.duration || 0);
     const position = dragging ?? snapshot.time;
     title.update({ text: cleanTitle(current.title) });
-    subtitle.update({ text: radio ? radioPlace(current.station) : artistLabel(current.artist) });
+    subtitle.update(snapshot.error && !embedOn
+      ? { text: t('playerStreamError'), color: tokens.warning }
+      : { text: radio ? radioPlace(current.station) : artistLabel(current.artist), color: tokens.textDim });
     timeNow.update({ text: formatDuration(Math.round(position)) });
     timeTotal.update({ text: formatDuration(Math.round(total)) });
     if (!radio) {
@@ -418,6 +428,8 @@ export const NowPlayingScreen = () => {
             },
           });
           waveformFor = current.id;
+          slider = null;
+          sliderFor = null;
           sliderHost.update({ height: 56, children: [waveform] });
         } else {
           waveform.update({ progress: Math.min(1, position / total) });
@@ -425,30 +437,41 @@ export const NowPlayingScreen = () => {
       } else {
         waveform = null;
         waveformFor = null;
-        sliderHost.update({
-          height: 32,
-          children: [
-            Slider({
-              value: Math.min(100, (position / total) * 100),
-              min: 0,
-              max: 100,
-              step: 0.1,
-              width: '100%',
-              color: tokens.accent,
-              trackColor: tokens.surface3,
-              thumbColor: tokens.white,
-              thumbSize: 12,
-              onChanged: (value) => {
-                dragging = (value / 100) * total;
-                timeNow.update({ text: formatDuration(Math.round(dragging)) });
-              },
-              onChangeEnd: (value) => {
-                player.seek((value / 100) * total);
-                dragging = null;
-              },
-            }),
-          ],
-        });
+        // One Slider per track, created once and only updated after that:
+        // rebuilding it on every paint (each timeupdate emit) replaced the
+        // element mid-drag, so onChangeEnd never fired and the seek was
+        // never applied — the thumb froze where the finger let go while the
+        // song kept playing from the old place.
+        if (!slider || sliderFor !== current.id) {
+          slider = Slider({
+            value: Math.min(100, (position / total) * 100),
+            min: 0,
+            max: 100,
+            step: 0.1,
+            width: '100%',
+            color: tokens.accent,
+            trackColor: tokens.surface3,
+            thumbColor: tokens.white,
+            thumbSize: 12,
+            onChanged: (value) => {
+              const snap = player.get();
+              const dur = snap.duration || current.duration || 0;
+              if (!dur) return;
+              dragging = (value / 100) * dur;
+              timeNow.update({ text: formatDuration(Math.round(dragging)) });
+            },
+            onChangeEnd: (value) => {
+              const snap = player.get();
+              const dur = snap.duration || current.duration || 0;
+              if (dur) player.seek((value / 100) * dur);
+              dragging = null;
+            },
+          });
+          sliderFor = current.id;
+          sliderHost.update({ height: 32, children: [slider] });
+        } else if (dragging === null) {
+          slider.update({ value: Math.min(100, (position / total) * 100) });
+        }
       }
     }
     playButton.update({ children: [Icon({ name: snapshot.playing ? 'pause' : 'play_arrow', size: 34, color: tokens.background })] });
@@ -460,13 +483,9 @@ export const NowPlayingScreen = () => {
       paintCover();
     }
     if (videoButton) videoButton.update({ display: canEmbed() ? 'flex' : 'none' });
-    // The stream could not be resolved (no engine, no native plugin, Invidious
-    // down): YouTube's embed needs none of that, so it takes over — unless the
-    // reader asked for music only.
-    if (!embedOn && canEmbed() && snapshot.error) {
-      embedOn = true;
-      paintCover();
-    }
+    // A stream that could not be resolved stays audio-only: the error is
+    // shown under the title and the play button retries it. Video is only
+    // ever entered from the video button — never on its own.
     seekBlock.update({ display: embedOn ? 'none' : 'flex' });
     transport.update({ display: embedOn ? 'none' : 'flex' });
     const saved = downloads.isDownloaded(current.id);
@@ -513,7 +532,7 @@ export const NowPlayingScreen = () => {
 
   const seekBlock = Column({
     width: '100%',
-    gap: 8,
+    gap: 12,
     children: [
       radio ? null : sliderHost,
       radio
@@ -551,8 +570,8 @@ export const NowPlayingScreen = () => {
     height: '100%',
     alignSelf: 'center',
     paddingTop: 8,
-    paddingBottom: 16,
-    gap: 12,
+    paddingBottom: 32,
+    gap: 16,
     children: [
       Row({
         width: '100%',
@@ -571,7 +590,7 @@ export const NowPlayingScreen = () => {
       coverHost,
       Container({
         width: '100%',
-        gap: 8,
+        gap: 12,
         paddingLeft: 16,
         paddingRight: 16,
         children: [

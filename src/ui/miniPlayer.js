@@ -53,10 +53,10 @@ export const miniPlayer = () => {
       Row({
         width: '100%',
         gap: 12,
-        paddingTop: 8,
+        paddingTop: 12,
         paddingLeft: 8,
         paddingRight: 4,
-        paddingBottom: 8,
+        paddingBottom: 12,
         alignItems: 'center',
         cursor: 'pointer',
         onPress: () => goTo('/reproduciendo'),
@@ -78,7 +78,7 @@ export const miniPlayer = () => {
     width: '100%',
     paddingLeft: 8,
     paddingRight: 8,
-    paddingBottom: 8,
+    paddingBottom: 12,
     visible: false,
     children: [card],
   });
