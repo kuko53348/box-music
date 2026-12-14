@@ -11,6 +11,9 @@ android/build/
 android/app/build/
 android/local.properties
 android/capacitor-cordova-android-plugins/
+apk_signed/
+*.keystore
+*.jks
 android/
 package-lock.json
 .DS_Store
