@@ -9,8 +9,9 @@ import { library } from '../data/library.js';
 import { player } from '../data/player.js';
 import { searchYoutube } from '../data/youtube.js';
 import { searchCache } from '../data/searchCache.js';
-import { trackTile, pill, coverArt, emptyState, iconButton, sectionTitle } from '../ui/components.js';
+import { trackTile, pill, coverArt, emptyState, iconButton, sectionTitle, selectionActionBar, toast } from '../ui/components.js';
 import { trackMenu } from '../ui/trackMenu.js';
+import { addToPlaylistSheet } from '../ui/sheets.js';
 
 const SCOPES = () => [
   { id: 'all', label: t('searchScopeAll'), icon: 'layers' },
@@ -46,6 +47,9 @@ export const SearchScreen = () => {
   let source = 'none';
   let loading = false;
   let requestId = 0;
+  let selecting = false;
+  const selectedIds = new Set();
+  let selectableTracks = [];
 
   const field = Input({
     value: initial,
@@ -108,6 +112,7 @@ export const SearchScreen = () => {
   };
 
   const resultsHost = Column({ width: '100%', gap: 4 });
+  const selectBarHost = Column({ width: '100%', gap: 8 });
   const headHost = Column({ width: '100%', gap: 8 });
   // The waiting state fills the free height and centers its spinner. As a row
   // stacked under the chips it sat glued to the top, which read as "nothing
@@ -173,15 +178,136 @@ export const SearchScreen = () => {
     });
   };
 
-  const playRows = (tracks) =>
-    tracks.map((track, index) =>
+  // Multi-select over song rows: while it is on, a row tap toggles its
+  // check instead of playing, and the bar above the list acts on the whole
+  // selection at once (play, add to a playlist, favorite).
+  const selectedTracks = () => selectableTracks.filter((track) => selectedIds.has(track.id));
+  const paintSelectBar = () => {
+    if (selecting) {
+      const chosen = selectedTracks();
+      selectBarHost.update({
+        children: [
+          Container({
+            width: '100%',
+            paddingLeft: 16,
+            paddingRight: 16,
+            children: [
+              selectionActionBar({
+                count: chosen.length,
+                onCancel: () => exitSelection(),
+                onPlay: () => {
+                  if (chosen.length) player.playQueue(chosen, 0, 'songs');
+                },
+                onPlaylist: () => {
+                  if (chosen.length) addToPlaylistSheet(chosen);
+                },
+                onFavorite: () => {
+                  let added = 0;
+                  for (const track of chosen) {
+                    if (!library.isLiked(track.id)) {
+                      library.toggleLike(track);
+                      added += 1;
+                    }
+                  }
+                  toast(t('commonSongCount', { count: added }), added ? 'success' : 'normal');
+                  exitSelection();
+                },
+              }),
+            ],
+          }),
+        ],
+      });
+      return;
+    }
+    selectBarHost.update({
+      children: selectableTracks.length
+        ? [
+            Row({
+              width: '100%',
+              justifyContent: 'flex-end',
+              paddingLeft: 16,
+              paddingRight: 16,
+              children: [
+                Button({
+                  text: 'Seleccionar',
+                  icon: 'checklist',
+                  variant: 'text',
+                  onPress: () => {
+                    selecting = true;
+                    repaintSelection();
+                  },
+                }),
+              ],
+            }),
+          ]
+        : [],
+    });
+  };
+  const repaintSelection = () => {
+    if (tabId && results.length) paintResults();
+    else renderMine();
+  };
+  const toggleSelected = (track) => {
+    if (selectedIds.has(track.id)) selectedIds.delete (track.id);
+    else selectedIds.add(track.id);
+    repaintSelection();
+  };
+  const exitSelection = () => {
+    selecting = false;
+    selectedIds.clear();
+    repaintSelection();
+  };
+  const renderMine = () => {
+    const mine = library.known().filter((track) => scout(track, query)).slice(0, 30);
+    selectableTracks = mine;
+    resultsHost.update({
+      visible: true,
+      children: mine.length
+        ? [
+            sectionTitle(t('searchInYourMusic'), null, { paddingTop: 8, paddingBottom: 4, paddingLeft: 16, paddingRight: 16 }),
+            ...playRows(mine),
+            Row({
+              width: '100%',
+              justifyContent: 'center',
+              paddingTop: 8,
+              paddingBottom: 8,
+              children: [
+                Button({
+                  text: t('searchMineOnYoutube'),
+                  variant: 'text',
+                  icon: 'public',
+                  onPress: () => {
+                    scope = 'youtube';
+                    paintChips();
+                    run(query);
+                  },
+                }),
+              ],
+            }),
+          ]
+        : [emptyState('search_off', t('searchMineNoneTitle'), t('searchMineNoneText'))],
+    });
+    if (!mine.length) paintSelectBar();
+  };
+
+  const playRows = (tracks) => {
+    selectableTracks = tracks;
+    const rows = tracks.map((track, index) =>
       trackTile(track, {
-        onPress: () => openTrack(tracks, index),
-        onMenu: () => trackMenu(track),
+        selected: selecting ? selectedIds.has(track.id) : undefined,
+        onPress: () => (selecting ? toggleSelected(track) : openTrack(tracks, index)),
+        onLongPress: () => {
+          selecting = true;
+          toggleSelected(track);
+        },
+        onMenu: selecting ? undefined : () => trackMenu(track),
         owned: ownedIds().has(track.id),
         subtitle: `${artistLabel(track.artist)}${track.duration ? ` · ${Math.floor(track.duration / 60)}:${String(Math.floor(track.duration % 60)).padStart(2, '0')}` : ''}`,
       }),
     );
+    paintSelectBar();
+    return rows;
+  };
 
   const artistRows = () => {
     const map = new Map();
@@ -297,6 +423,8 @@ export const SearchScreen = () => {
       emptyState('search_off', tabId === 'songs' ? t('searchNoResults') : tabId === 'artists' ? t('searchNoArtists') : tabId === 'lists' ? t('searchNoPlaylists') : t('searchNoAlbums'),
         tabId === 'songs' ? t('searchTryOtherWords') : tabId === 'albums' ? t('searchNoAlbumsText') : null);
     if (!results.length) {
+      selectableTracks = [];
+      paintSelectBar();
       resultsHost.update({ children: [empty()] });
       return;
     }
@@ -310,10 +438,10 @@ export const SearchScreen = () => {
     loadingHost.update({ visible: false });
     resultsHost.update({ visible: true });
     headHost.update({ children: [] });
-    const mine = library
-      .known()
-      .filter((track) => scout(track, query))
-      .slice(0, 30);
+    selecting = false;
+    selectedIds.clear();
+    selectableTracks = [];
+    paintSelectBar();
     if (!query && !library.get().searches.length) {
       resultsHost.update({
         children: [
@@ -334,16 +462,35 @@ export const SearchScreen = () => {
               paddingLeft: 16,
               paddingRight: 8,
               alignItems: 'center',
-              cursor: 'pointer',
-              onPress: () => {
-                field.update({ value: item });
-                query = item;
-                run(item);
-              },
               children: [
-                Icon({ name: 'history', size: 20, color: tokens.textDim }),
-                Text({ text: item, size: 16, color: tokens.text, flex: 1, lineClamp: 1 }),
-                iconButton('close', t('searchRemove'), () => {
+                // The pressable area ends before the close button: nested
+                // inside the row's own press, the tap bubbled up, re-ran
+                // the search and re-added the entry being removed.
+                Container({
+                  flex: 1,
+                  height: 48,
+                  alignItems: 'center',
+                  justifyContent: 'flex-start',
+                  cursor: 'pointer',
+                  onPress: () => {
+                    field.update({ value: item });
+                    query = item;
+                    run(item);
+                  },
+                  children: [
+                    Row({
+                      width: '100%',
+                      gap: 12,
+                      alignItems: 'center',
+                      children: [
+                        Icon({ name: 'history', size: 20, color: tokens.textDim }),
+                        Text({ text: item, size: 16, color: tokens.text, flex: 1, lineClamp: 1 }),
+                      ],
+                    }),
+                  ],
+                }),
+                iconButton('close', t('searchRemove'), (event) => {
+                  event?.stopPropagation?. ();
                   library.removeSearch(item);
                   paintIdle();
                 }),
@@ -358,32 +505,7 @@ export const SearchScreen = () => {
       resultsHost.update({ children: [emptyState('public', t('searchNoResults'), t('searchTryOtherWords'))] });
       return;
     }
-    resultsHost.update({
-      children: mine.length
-        ? [
-            sectionTitle(t('searchInYourMusic'), null, { paddingTop: 8, paddingBottom: 4, paddingLeft: 16, paddingRight: 16 }),
-            ...playRows(mine),
-            Row({
-              width: '100%',
-              justifyContent: 'center',
-              paddingTop: 8,
-              paddingBottom: 8,
-              children: [
-                Button({
-                  text: t('searchMineOnYoutube'),
-                  variant: 'text',
-                  icon: 'public',
-                  onPress: () => {
-                    scope = 'youtube';
-                    paintChips();
-                    run(query);
-                  },
-                }),
-              ],
-            }),
-          ]
-        : [emptyState('search_off', t('searchMineNoneTitle'), t('searchMineNoneText'))],
-    });
+    renderMine();
   };
 
   const run = async(value) => {
@@ -393,6 +515,10 @@ export const SearchScreen = () => {
       return;
     }
     library.addSearch(text);
+    selecting = false;
+    selectedIds.clear();
+    selectableTracks = [];
+    paintSelectBar();
     const token = ++requestId;
     loading = true;
     loadingHost.update({ visible: true });
@@ -483,6 +609,6 @@ export const SearchScreen = () => {
     paddingTop: 16,
     paddingBottom: 24,
     gap: 12,
-    children: [searchRow, chipsHost, headHost, loadingHost, resultsHost],
+    children: [searchRow, chipsHost, headHost, selectBarHost, loadingHost, resultsHost],
   });
 };

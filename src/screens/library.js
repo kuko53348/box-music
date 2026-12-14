@@ -9,7 +9,6 @@ import { library } from '../data/library.js';
 import { downloads } from '../data/downloads.js';
 import { localFiles } from '../data/local.js';
 import { player } from '../data/player.js';
-import { mediaLibrary } from '../data/native.js';
 import {
   sectionTitle,
   trackTile,
@@ -409,63 +408,74 @@ export const PhoneScreen = () => {
     });
   };
 
-  const picker = FilePicker({
-    label: t('libAllowAccess'),
-    hint: t('libPermText'),
+  const importFiles = async(files) => {
+    if (!files?.length) return;
+    statusHost.update({
+      children: [
+        Row({ gap: 8, paddingLeft: 16, children: [Icon({ name: 'hourglass_top', size: 16, color: tokens.accent }), Text({ text: t('trackPreparing'), size: 14, color: tokens.textDim })] }),
+      ],
+    });
+    try {
+      const tracks = await localFiles.addFiles(files);
+      const added = library.addLocal(tracks);
+      paint();
+      statusHost.update({ children: [] });
+      if (added) toast(t('commonSongCount', { count: added }), 'success');
+    } catch (error) {
+      statusHost.update({ children: [] });
+      toast(String(error?.message || error), 'error');
+    }
+  };
+
+  const importUriTracks = (tracks) => {
+    const added = library.addLocal(tracks);
+    paint();
+    toast(t('commonSongCount', { count: added }), added ? 'success' : 'warning');
+  };
+
+  // Files and folders side by side in one row: the folder picker must not
+  // depend on the native plugin being present in this build (it was hidden
+  // entirely on phones whose APK predates it). FilePicker's directory mode
+  // uses the MediaLibrary tree picker when the APK ships it and the
+  // browser folder picker otherwise, so the button always shows.
+  // `audio/*` alone leaves out files the OS reports as octet-stream or
+  // video/mp4: on Android an .m4a or .opus with no MIME mapping was not even
+  // shown in the picker. The extensions are the same list spelled out.
+  const AUDIO_ACCEPT = 'audio/*,.mp3,.m4a,.m4b,.aac,.flac,.ogg,.oga,.opus,.wav,.wma,.aiff,.aif,.mp4,.webm,.amr,.mid,.midi';
+  const filesPicker = FilePicker({
+    label: 'Archivos',
     icon: 'library_music',
-    // `audio/*` alone leaves out files the OS reports as octet-stream or
-    // video/mp4: on Android an .m4a or .opus with no MIME mapping was not even
-    // shown in the picker. The extensions are the same list spelled out.
-    accept: 'audio/*,.mp3,.m4a,.m4b,.aac,.flac,.ogg,.oga,.opus,.wav,.wma,.aiff,.aif,.mp4,.webm,.amr,.mid,.midi',
+    accept: AUDIO_ACCEPT,
     multiple: true,
     maxSize: 300 * 1024 * 1024,
+    flex: 1,
     onFiles: async(files, meta) => {
-      if (!files?.length) return;
-      statusHost.update({
-        children: [
-          Row({ gap: 8, paddingLeft: 16, children: [Icon({ name: 'hourglass_top', size: 16, color: tokens.accent }), Text({ text: t('trackPreparing'), size: 14, color: tokens.textDim })] }),
-        ],
-      });
-      try {
-        const tracks = await localFiles.addFiles(files);
-        const added = library.addLocal(tracks);
-        paint();
-        statusHost.update({ children: [] });
-        if (added) toast(t('commonSongCount', { count: added }), 'success');
-        if (meta?.rejected?.length) toast(`${meta.rejected.length} × ${t('trackDownloadError')}`, 'warning');
-      } catch (error) {
-        statusHost.update({ children: [] });
-        toast(String(error?.message || error), 'error');
-      }
+      await importFiles(files);
+      if (meta?.rejected?.length) toast(`${meta.rejected.length} × ${t('trackDownloadError')}`, 'warning');
     },
   });
 
-  // The APK can read a whole folder through Android's own picker: no dialog
-  // per song, and no storage permission (the reader grants the folder).
-  const folderButton = mediaLibrary()
-    ? Button({
-        text: t('libPickFolder'),
-        icon: 'folder_open',
-        variant: 'outlined',
-        width: '100%',
-        onPress: async() => {
-          try {
-            const result = await mediaLibrary().pickFolder();
-            const tracks = (result?.items || []).map((item) => ({
-              id: `device:${item.id}`,
-              title: item.title || item.fileName || 'Audio',
-              artist: '',
-              localUri: item.uri,
-            }));
-            const added = library.addLocal(tracks);
-            paint();
-            toast(t('commonSongCount', { count: added }), added ? 'success' : 'warning');
-          } catch (error) {
-            toast(String(error?.message || error), 'error');
-          }
-        },
-      })
-    : null;
+  const folderPicker = FilePicker({
+    label: t('libPickFolder'),
+    icon: 'folder_open',
+    directory: true,
+    accept: AUDIO_ACCEPT,
+    multiple: true,
+    flex: 1,
+    onEntries: async(entries) => {
+      const files = (entries || []).filter((entry) => entry.file).map((entry) => entry.file);
+      const uriTracks = (entries || [])
+        .filter((entry) => !entry.file && entry.uri)
+        .map((entry) => ({
+          id: `device:${entry.uri}`,
+          title: entry.title || entry.name || 'Audio',
+          artist: '',
+          localUri: entry.uri,
+        }));
+      if (files.length) await importFiles(files);
+      if (uriTracks.length) importUriTracks(uriTracks);
+    },
+  });
 
   paint();
   return Column({
@@ -476,7 +486,7 @@ export const PhoneScreen = () => {
     gap: 8,
     children: [
       collectionHeader(t('libOnPhone'), t('libPhoneSummary', { local: library.get().locals.length, downloaded: library.get().downloads.length }), null),
-      Container({ width: '100%', paddingLeft: 16, paddingRight: 16, children: [picker, folderButton].filter(Boolean) }),
+      Container({ width: '100%', paddingLeft: 16, paddingRight: 16, children: [Row({ width: '100%', gap: 12, children: [filesPicker, folderPicker] })] }),
       statusHost,
       listHost,
     ],

@@ -2,7 +2,7 @@
 // a round (or square) cover, the name, how many songs, and the list. The rows
 // come from the last search page; the library supplies anything of that artist
 // the reader already owns.
-import { Container, Row, Column, Text, Icon, goBack, useParams } from 'flet-box';
+import { Container, Row, Column, Text, Icon, Button, goBack, useParams } from 'flet-box';
 import { tokens } from '../database/themes.js';
 import { t } from '../core/i18n.js';
 import { leaveScreen } from '../core/navigation.js';
@@ -10,8 +10,9 @@ import { countText, artistLabel } from '../core/format.js';
 import { library } from '../data/library.js';
 import { searchCache } from '../data/searchCache.js';
 import { player } from '../data/player.js';
-import { trackTile, coverArt, emptyState, iconButton } from '../ui/components.js';
+import { trackTile, coverArt, emptyState, iconButton, selectionActionBar, toast } from '../ui/components.js';
 import { trackMenu } from '../ui/trackMenu.js';
+import { addToPlaylistSheet } from '../ui/sheets.js';
 
 const roundButton = (icon, label, onPress, options = {}) =>
   Container({
@@ -27,18 +28,109 @@ const roundButton = (icon, label, onPress, options = {}) =>
     children: [Icon({ name: icon, size: 24, color: options.filled ? tokens.accentInk : tokens.text })],
   });
 
-const playRows = (tracks) =>
-  tracks.map((track, index) =>
-    trackTile(track, {
-      onPress: () => player.playQueue(tracks, index, 'songs'),
-      onMenu: () => trackMenu(track),
-      owned: library.isDownloaded(track.id) || track.source === 'local',
-      subtitle: `${artistLabel(track.artist)}${track.album ? ` · ${track.album}` : ''}`,
-    }),
-  );
-
 const detail = ({ title, subtitle, cover, tracks, shape }) => {
   const playAll = () => tracks.length && player.playQueue(tracks, 0, 'songs');
+
+  // Multi-select over the song list: while it is on, a row tap toggles its
+  // check instead of playing, and the bar acts on the whole selection.
+  let selecting = false;
+  const selectedIds = new Set();
+  const listHost = Column({ width: '100%' });
+  const barHost = Column({ width: '100%' });
+  const selectedTracks = () => tracks.filter((track) => selectedIds.has(track.id));
+  const paintList = () => {
+    listHost.update({
+      children: tracks.length
+        ? tracks.map((track, index) =>
+            trackTile(track, {
+              selected: selecting ? selectedIds.has(track.id) : undefined,
+              onPress: () => (selecting ? toggle(track) : player.playQueue(tracks, index, 'songs')),
+              onLongPress: () => {
+                selecting = true;
+                toggle(track);
+              },
+              onMenu: selecting ? undefined : () => trackMenu(track),
+              owned: library.isDownloaded(track.id) || track.source === 'local',
+              subtitle: `${artistLabel(track.artist)}${track.album ? ` · ${track.album}` : ''}`,
+            }),
+          )
+        : [emptyState('search_off', t('searchNoResults'), t('searchTryOtherWords'))],
+    });
+    paintBar();
+  };
+  const toggle = (track) => {
+    if (selectedIds.has(track.id)) selectedIds.delete (track.id);
+    else selectedIds.add(track.id);
+    paintList();
+  };
+  const exitSelection = () => {
+    selecting = false;
+    selectedIds.clear();
+    paintList();
+  };
+  const paintBar = () => {
+    if (selecting) {
+      const chosen = selectedTracks();
+      barHost.update({
+        children: [
+          Container({
+            width: '100%',
+            paddingLeft: 16,
+            paddingRight: 16,
+            children: [
+              selectionActionBar({
+                count: chosen.length,
+                onCancel: exitSelection,
+                onPlay: () => {
+                  if (chosen.length) player.playQueue(chosen, 0, 'songs');
+                },
+                onPlaylist: () => {
+                  if (chosen.length) addToPlaylistSheet(chosen);
+                },
+                onFavorite: () => {
+                  let added = 0;
+                  for (const track of chosen) {
+                    if (!library.isLiked(track.id)) {
+                      library.toggleLike(track);
+                      added += 1;
+                    }
+                  }
+                  toast(t('commonSongCount', { count: added }), added ? 'success' : 'normal');
+                  exitSelection();
+                },
+              }),
+            ],
+          }),
+        ],
+      });
+      return;
+    }
+    barHost.update({
+      children: tracks.length
+        ? [
+            Row({
+              width: '100%',
+              justifyContent: 'flex-end',
+              paddingLeft: 16,
+              paddingRight: 16,
+              children: [
+                Button({
+                  text: 'Seleccionar',
+                  icon: 'checklist',
+                  variant: 'text',
+                  onPress: () => {
+                    selecting = true;
+                    paintList();
+                  },
+                }),
+              ],
+            }),
+          ]
+        : [],
+    });
+  };
+  paintList();
+
   return Column({
     width: '100%',
     maxWidth: 640,
@@ -83,9 +175,8 @@ const detail = ({ title, subtitle, cover, tracks, shape }) => {
           }),
         ],
       }),
-      ...(tracks.length
-        ? playRows(tracks)
-        : [emptyState('search_off', t('searchNoResults'), t('searchTryOtherWords'))]),
+      barHost,
+      listHost,
     ],
   });
 };

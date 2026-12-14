@@ -224,10 +224,24 @@ const likeButton = (track, { size = 20 } = {}) => {
  * One track everywhere: library, search, queue. `trailing` is appended after
  * the like button; `onPress` defaults to playing the track alone.
  * @param {any} track
- * @param {{ onPress?: (event?: Event) => void, trailing?: any, showLike?: boolean, subtitle?: string, onMenu?: (event?: Event) => void, owned?: boolean, coverSize?: number }} [options]
+ * @param {{ onPress?: (event?: Event) => void, onLongPress?: (event?: Event) => void, trailing?: any, showLike?: boolean, subtitle?: string, onMenu?: (event?: Event) => void, owned?: boolean, coverSize?: number, selected?: boolean }} [options]
+ * `selected`: undefined is a normal row; true/false turns the row into a
+ * multi-select row (check mark, tinted ground) whose press toggles instead
+ * of playing. `onLongPress` fires after a 450 ms hold that did not turn
+ * into a scroll, and consumes that press so the row does not also play.
  */
 export const trackTile = (track, options = {}) => {
-  const { onPress, trailing, showLike = false, subtitle, onMenu, owned = false, coverSize = 48 } = options;
+  const { onPress, onLongPress, trailing, showLike = false, subtitle, onMenu, owned = false, coverSize = 48, selected } = options;
+  let longPressTimer = null;
+  let longPressStart = null;
+  let pressConsumed = false;
+  const handlePress = (event) => {
+    if (pressConsumed) {
+      pressConsumed = false;
+      return;
+    }
+    onPress?. (event);
+  };
   const parts = [coverArt(track, coverSize, 8)];
   if (track?.label) parts.push(Text({ text: track.label.toUpperCase(), size: 12, weight: '700', color: tokens.warning }));
   const title = Text({
@@ -262,7 +276,7 @@ export const trackTile = (track, options = {}) => {
   if (showLike) right.push(likeButton(track));
   if (trailing) right.push(trailing);
   if (onMenu) right.push(iconButton('more_vert', t('trackMoreOptions'), onMenu, { color: tokens.textDim }));
-  return Row({
+  const tile = Row({
     width: '100%',
     gap: 12,
     paddingTop: 8,
@@ -271,14 +285,74 @@ export const trackTile = (track, options = {}) => {
     paddingRight: 8,
     alignItems: 'center',
     cursor: 'pointer',
-    onPress,
+    onPress: handlePress,
+    bgColor: selected ? tokens.accentSoft : 'transparent',
     children: [
+      selected !== undefined
+        ? Icon({ name: selected ? 'check_circle' : 'radio_button_unchecked', size: 22, color: selected ? tokens.accent : tokens.textFaint })
+        : null,
       ...parts.slice(0, 1),
       Column({ flex: 1, gap: 4, children: [title, metaRow] }),
       Row({ gap: 0, alignItems: 'center', children: right }),
+    ].filter(Boolean),
+  });
+
+  if (onLongPress) {
+    const clearLongPress = () => {
+      if (longPressTimer) clearTimeout(longPressTimer);
+      longPressTimer = null;
+      longPressStart = null;
+    };
+    tile.addEventListener('pointerdown', (event) => {
+      longPressStart = { x: event.clientX, y: event.clientY };
+      longPressTimer = setTimeout(() => {
+        longPressTimer = null;
+        if (!tile.isConnected) return;
+        pressConsumed = true;
+        onLongPress(event);
+      }, 450);
+    });
+    tile.addEventListener('pointermove', (event) => {
+      if (!longPressTimer || !longPressStart) return;
+      if (Math.hypot(event.clientX - longPressStart.x, event.clientY - longPressStart.y) > 10) clearLongPress();
+    });
+    tile.addEventListener('pointerup', clearLongPress);
+    tile.addEventListener('pointercancel', clearLongPress);
+  }
+  return tile;
+};
+
+/**
+ * The bar while a list is in multi-select mode: how many are picked and what
+ * can be done with them (play, add to a playlist, favorite, or cancel).
+ * Labels are literal Spanish on purpose, like the settings rows that were
+ * added without locale keys.
+ */
+export const selectionActionBar = ({ count, onPlay, onPlaylist, onFavorite, onCancel }) =>
+  Container({
+    width: '100%',
+    paddingLeft: 8,
+    paddingRight: 8,
+    paddingTop: 8,
+    paddingBottom: 8,
+    bgColor: tokens.surface2,
+    borderRadius: 12,
+    children: [
+      Row({
+        width: '100%',
+        gap: 4,
+        alignItems: 'center',
+        children: [
+          iconButton('close', 'Cancelar selección', onCancel),
+          Text({ text: String(count), size: 16, weight: '700', color: tokens.text }),
+          Container({ flex: 1 }),
+          iconButton('play_arrow', 'Reproducir selección', onPlay),
+          iconButton('playlist_add', 'Añadir a una lista', onPlaylist),
+          iconButton('favorite', 'Añadir a favoritos', onFavorite),
+        ],
+      }),
     ],
   });
-};
 
 /** A 124px card in a horizontal row ("Escuchadas hace poco"). */
 export const cardTile = (track, onPress, size = 124) =>
