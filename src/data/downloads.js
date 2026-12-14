@@ -8,7 +8,7 @@ import { engineHealth } from './youtube.js';
 import { settings } from '../core/prefs.js';
 import { localFiles } from './local.js';
 import { library, slimTrack } from './library.js';
-import { ytDlp, fileSrc } from './native.js';
+import { newPipe, ytDlp, fileSrc } from './native.js';
 
 const keyFor = (id) => `dl:${id}`;
 const tasks = new Map();
@@ -120,9 +120,30 @@ const downloadOne = async(track) => {
   task.status = 'downloading';
   emit();
   try {
-    const native = ytDlp();
+    // The APK ships the NewPipe extractor (framework: `flet-box native newpipe`),
+    // whose download() resolves { ok, path } like the old YtDlp plugin's did
+    // and streams dlProgress events so the button shows real progress.
+    const native = ytDlp() || newPipe();
     if (native) {
-      const result = await native.download({ id: track.id, title: track.title || track.id, artist: track.artist || '' });
+      let dlListener = null;
+      if (typeof native.addListener === 'function') {
+        try {
+          dlListener = await native.addListener('dlProgress', (event) => {
+            if (event?.id === track.id && Number.isFinite(event.progress)) {
+              task.progress = event.progress;
+              emit();
+            }
+          });
+        } catch {
+          dlListener = null;
+        }
+      }
+      let result;
+      try {
+        result = await native.download({ id: track.id, title: track.title || track.id, artist: track.artist || '' });
+      } finally {
+        dlListener?.remove?. ()?.catch?. (() => {});
+      }
       if (!result?.ok) throw new Error('download');
       library.addDownload({ ...track, localUri: 'native:' + result.path });
       task.status = 'done';

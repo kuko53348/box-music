@@ -9,6 +9,7 @@ const DB_NAME = 'dr-music';
 const STORE = 'files';
 const memory = new Map();
 const urls = new Map();
+const contentUrls = new Map();
 let dbPromise = null;
 
 const openDb = () => {
@@ -107,9 +108,30 @@ export const localFiles = {
 
   /** A blob URL for the player; cached so a replay does not leak URLs. */
   async urlFor(id) {
-    // A MediaStore URI (the device's own music) has no blob here: the WebView
-    // plays it through Capacitor's content:// server.
-    if (String(id).startsWith('content://')) return fileSrc(id);
+    // A MediaStore/SAF URI (the device's own music) has no blob here. It used
+    // to play through Capacitor's content server, but that server answers a
+    // plain 200 from byte 0 and ignores Range: measured on device, every
+    // seek reset the playhead to 0. Materialize the file once as a blob URL
+    // (fully seekable) and keep a small rotating cache so switching tracks
+    // does not accumulate whole songs in memory.
+    if (String(id).startsWith('content://')) {
+      if (contentUrls.has(id)) return contentUrls.get(id);
+      try {
+        const res = await fetch(fileSrc(id));
+        if (!res.ok) return fileSrc(id);
+        const url = URL.createObjectURL(await res.blob());
+        contentUrls.set(id, url);
+        while (contentUrls.size > 3) {
+          const oldest = contentUrls.keys().next().value;
+          if (oldest === id) break;
+          URL.revokeObjectURL(contentUrls.get(oldest));
+          contentUrls.delete (oldest);
+        }
+        return url;
+      } catch {
+        return fileSrc(id);
+      }
+    }
     if (urls.has(id)) return urls.get(id);
     const entry = memory.get(id) || (await tx('readonly', (store) => store.get(id)));
     const blob = entry?.blob || entry;
