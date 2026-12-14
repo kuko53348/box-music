@@ -117,9 +117,9 @@ export const radio = {
   },
 
   /**
-   * The places of the globe: stations that carry coordinates, grouped by city
-   * (or country when Radio Browser has no state) and averaged. One request
-   * gives the whole world instead of one per country.
+   * The places of the globe: stations that carry coordinates, grouped by
+   * country — one point per country, averaged over its stations. States,
+   * provinces and cities are not places here: the globe marks countries.
    */
   async places(limit = 400) {
     const data = await get('/json/stations/search', {
@@ -132,9 +132,9 @@ export const radio = {
     for (const raw of data || []) {
       const station = mapStation(raw);
       if (!station || station.lat == null || station.lon == null) continue;
-      const name = station.state || station.country || countryName(station.countryCode, '');
-      if (!name) continue;
-      const key = `${station.countryCode || ''}|${name}`;
+      const name = countryName(station.countryCode, station.country || '');
+      if (!name && !station.countryCode) continue;
+      const key = station.countryCode || name.toLowerCase();
       if (!groups.has(key)) groups.set(key, { name, countryCode: station.countryCode, stations: [], lat: 0, lon: 0 });
       groups.get(key).stations.push(station);
     }

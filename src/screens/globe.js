@@ -93,7 +93,7 @@ export const GlobeScreen = () => {
 ;
 
   radio
-    .places()
+    .places(3000)
     .then((list) => {
       places = list;
       selected = positionFor(list);
