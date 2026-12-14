@@ -1,6 +1,6 @@
 {
   "name": "box-music",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "type": "module",
   "scripts": {
     "predev": "flet-box check-api --emit-api && flet-box unpack --all --md",
