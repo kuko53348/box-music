@@ -7,7 +7,7 @@ import { t } from '../core/i18n.js';
 import { library } from '../data/library.js';
 import { settings } from '../core/prefs.js';
 import { engineHealth } from '../data/youtube.js';
-import { ytDlp } from '../data/native.js';
+import { nativePlugin, ytDlp } from '../data/native.js';
 import { player } from '../data/player.js';
 import { EQ_BAND_LABELS, EQ_PRESETS, normalizeBands } from '../data/equalizer.js';
 import { sectionTitle, settingRow, groupLabel, iconButton, toggle, toast } from '../ui/components.js';
@@ -614,7 +614,20 @@ export const SettingsScreen = () => {
 /* ── battery guide ───────────────────────────────────────────────────────── */
 
 export const BatteryScreen = () => {
-  const step = (icon, title, text) =>
+  // Each step opens the exact system screen through the native plugin
+  // (framework template: MediaLibraryPlugin.open*Settings); without the
+  // plugin the button says how to get there by hand.
+  const openNative = async(method) => {
+    try {
+      const plugin = nativePlugin('MediaLibrary');
+      if (!plugin?.[method]) throw new Error('unavailable');
+      await plugin[method]();
+    } catch {
+      toast(t('batteryOpenFail'), 'error');
+    }
+  };
+
+  const step = (icon, title, text, action) =>
     Row({
       width: '100%',
       gap: 12,
@@ -635,11 +648,12 @@ export const BatteryScreen = () => {
         }),
         Column({
           flex: 1,
-          gap: 4,
+          gap: 8,
           children: [
             Text({ text: title, size: 16, weight: '700', color: tokens.text }),
             Text({ text, size: 14, color: tokens.textDim, lineHeight: 1.5 }),
-          ],
+            action ? Button({ text: action.label, variant: 'outlined', onPress: action.onPress }) : null,
+          ].filter(Boolean),
         }),
       ],
     });
@@ -669,9 +683,9 @@ export const BatteryScreen = () => {
         paddingRight: 16,
         children: [Text({ text: t('batteryIntroXiaomi', { manufacturer: 'Xiaomi', model: 'HyperOS' }), size: 14, color: tokens.textDim, lineHeight: 1.5 })],
       }),
-      step('notifications', t('batteryNotifTitle'), t('batteryNotifText')),
-      step('battery_alert', t('batteryRestrictTitle'), t('batteryRestrictTextXiaomi')),
-      step('restart_alt', t('batteryAutostartTitle'), t('batteryAutostartText')),
+      step('notifications', t('batteryNotifTitle'), t('batteryNotifText'), { label: t('batterySettings'), onPress: () => openNative('openAppSettings') }),
+      step('battery_alert', t('batteryRestrictTitle'), t('batteryRestrictTextXiaomi'), { label: t('batteryRemoveRestriction'), onPress: () => openNative('openBatterySettings') }),
+      step('restart_alt', t('batteryAutostartTitle'), t('batteryAutostartText'), { label: t('batteryOpenAutostart'), onPress: () => openNative('openAutostartSettings') }),
       step('lightbulb', t('batteryTip'), t('batteryIntro')),
       Container({
         width: '100%',
