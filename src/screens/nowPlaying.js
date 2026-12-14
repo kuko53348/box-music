@@ -457,7 +457,15 @@ export const NowPlayingScreen = () => {
               const snap = player.get();
               const dur = snap.duration || current.duration || 0;
               if (!dur) return;
-              dragging = (value / 100) * dur;
+              const pos = (value / 100) * dur;
+              // Programmatic echo guard: paint() calls slider.update({value})
+              // with the playback position, and the widget answers onChanged
+              // for that too. Treating the echo as a user drag left `dragging`
+              // stuck on the seek point forever (label/slider frozen while
+              // the audio played on). A real gesture moves away from the
+              // current position; the echo lands exactly on it.
+              if (Math.abs(pos - snap.time) < 1.5) return;
+              dragging = pos;
               timeNow.update({ text: formatDuration(Math.round(dragging)) });
             },
             onChangeEnd: (value) => {
