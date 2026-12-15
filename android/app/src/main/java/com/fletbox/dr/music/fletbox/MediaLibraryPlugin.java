@@ -130,6 +130,11 @@ public class MediaLibraryPlugin extends Plugin {
             columns.add(MediaStore.Audio.Media.ARTIST);
             columns.add(MediaStore.Audio.Media.ALBUM);
         }
+        // RELATIVE_PATH (the folder, e.g. "Music/Salsa/") exists from API 29;
+        // projecting it below that would fail the whole query.
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            columns.add(MediaStore.MediaColumns.RELATIVE_PATH);
+        }
 
         String[] projection = columns.toArray(new String[0]);
         try (Cursor cursor = resolver.query(collection, projection, selection, null, MediaStore.MediaColumns.TITLE + " ASC")) {
@@ -150,6 +155,9 @@ public class MediaLibraryPlugin extends Plugin {
                 if (AUDIO.equals(type)) {
                     item.put("artist", text(cursor, MediaStore.Audio.Media.ARTIST));
                     item.put("album", text(cursor, MediaStore.Audio.Media.ALBUM));
+                    if (android.os.Build.VERSION.SDK_INT >= 29) {
+                        item.put("folder", text(cursor, MediaStore.MediaColumns.RELATIVE_PATH));
+                    }
                 }
                 // The WebView plays this through Capacitor's content:// server.
                 item.put("uri", ContentUris.withAppendedId(collection, id).toString());
@@ -236,7 +244,7 @@ public class MediaLibraryPlugin extends Plugin {
         executor.execute(() -> {
             try {
                 JSArray items = new JSArray();
-                scanTree(tree, DocumentsContract.getTreeDocumentId(tree), items);
+                scanTree(tree, DocumentsContract.getTreeDocumentId(tree), items, "");
                 JSObject ret = new JSObject();
                 ret.put("tree", tree.toString());
                 ret.put("items", items);
@@ -247,8 +255,8 @@ public class MediaLibraryPlugin extends Plugin {
         });
     }
 
-    /** Every audio document under one tree, depth first. */
-    private void scanTree(Uri tree, String parentId, JSArray out) {
+    /** Every audio document under one tree, depth first, folder included. */
+    private void scanTree(Uri tree, String parentId, JSArray out, String folder) {
         if (out.length() >= 5000) return;
         Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId);
         String[] projection = {
@@ -266,7 +274,7 @@ public class MediaLibraryPlugin extends Plugin {
                 String mime = cursor.getString(2);
                 long size = cursor.getLong(3);
                 if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
-                    scanTree(tree, id, out);
+                    scanTree(tree, id, out, folder.isEmpty() ? name : folder + "/" + name);
                     continue;
                 }
                 if (!isAudio(mime, name)) continue;
@@ -276,6 +284,7 @@ public class MediaLibraryPlugin extends Plugin {
                 item.put("fileName", name == null ? "" : name);
                 item.put("mimeType", mime == null ? "" : mime);
                 item.put("size", size);
+                if (!folder.isEmpty()) item.put("folder", folder);
                 item.put("uri", DocumentsContract.buildDocumentUriUsingTree(tree, id).toString());
                 out.put(item);
             }

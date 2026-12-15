@@ -44,6 +44,7 @@ const buildRoutes = () => ({
   '/biblioteca/megusta': LikesScreen,
   '/biblioteca/descargas': DownloadsScreen,
   '/biblioteca/celular': PhoneScreen,
+  '/biblioteca/local': PhoneScreen,
   '/biblioteca/historial': HistoryScreen,
   '/biblioteca/artistas': GroupsScreen,
   '/biblioteca/albumes': GroupsScreen,

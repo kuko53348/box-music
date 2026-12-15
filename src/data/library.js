@@ -23,7 +23,41 @@ export const slimTrack = (track) => ({
   genre: track.genre ?? null,
   label: track.label ?? null,
   localUri: track.localUri ?? null,
+  folder: track.folder ?? null,
 });
+
+/**
+ * The folder a device file lives in, recovered from a SAF document URI
+ * (`content://…/document/primary%3AMusic%2FSalsa%2Fsong.mp3`). Files
+ * imported before folders were stored carry only this URI, so the Local
+ * page can still file them by folder without a re-import. Returns null for
+ * anything that does not encode a path (plain files, MediaStore item URIs,
+ * a file at the storage root).
+ */
+export const folderFromUri = (uri) => {
+  if (!uri || typeof uri !== 'string') return null;
+  let decoded = uri;
+  try {
+    decoded = decodeURIComponent(uri);
+  } catch {
+    decoded = uri;
+  }
+  const parts = decoded.split('/document/');
+  if (parts.length < 2) return null;
+  let doc = parts[parts.length - 1];
+  const colon = doc.indexOf(':');
+  if (colon >= 0) doc = doc.slice(colon + 1);
+  if (!doc.includes('/')) return null;
+  const folder = doc.slice(0, doc.lastIndexOf('/')).trim();
+  return folder || null;
+};
+
+const localArtistOf = (track) => {
+  const artist = String(track?.artist || '').trim();
+  if (artist) return artist;
+  const split = String(track?.title || '').split(/\s+-\s+/);
+  return split.length > 1 && split[0].trim() ? split[0].trim() : null;
+};
 
 const stored = getData(KEY) || {};
 
@@ -191,6 +225,56 @@ export const library = {
   removeLocal(id) {
     state = { ...state, locals: state.locals.filter((track) => track.id !== id) };
     commit();
+  },
+
+  /** The folder a local track lives in: the stored one, else the URI's. */
+  localFolder(track) {
+    const stored = String(track?.folder || '').trim().replace(/\/+$/, '');
+    if (stored) return stored;
+    return folderFromUri(track?.localUri) || folderFromUri(track?.id);
+  },
+
+  /** The artist a local track is filed under, filename guess included. */
+  localArtist(track) {
+    return localArtistOf(track);
+  },
+
+  /**
+   * Local files only, grouped by folder / artist / album / genre. Unlike
+   * `groups()` (the whole known library, online included), this never sees
+   * a streamed or downloaded track: the Local page is the device's own
+   * files, filed separately. Unknown faces keep a null name (the screen
+   * labels them "No folder" / "Unknown artist" / …) and sort last.
+   */
+  localGroups(kind) {
+    const lastSegment = (path) => {
+      const parts = String(path || '').split('/').filter(Boolean);
+      return parts.length ? parts[parts.length - 1] : null;
+    };
+    const keyOf =
+      kind === 'folder'
+        ? (track) => library.localFolder(track)
+        : kind === 'artist'
+          ? (track) => localArtistOf(track)
+          : kind === 'album'
+            ? (track) => String(track.album || '').trim() || lastSegment(library.localFolder(track))
+            : (track) => library.genreOf(track);
+    const map = new Map();
+    for (const track of state.locals) {
+      const name = keyOf(track) || null;
+      if (!map.has(name)) map.set(name, []);
+      map.get(name).push(track);
+    }
+    return [...map.entries()]
+      .map(([name, tracks]) => ({
+        name,
+        tracks: tracks.sort((a, b) => String(a.title).localeCompare(String(b.title))),
+      }))
+      .sort((a, b) => {
+        if (a.name === null) return 1;
+        if (b.name === null) return -1;
+        return a.name.localeCompare(b.name);
+      });
   },
 
   // ---- radio favorites ---------------------------------------------------

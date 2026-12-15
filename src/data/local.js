@@ -91,6 +91,10 @@ export const localFiles = {
       memory.set(id, { blob: file, name: file.name });
       const guessed = titleFromName(file.name);
       const duration = await probeDuration(file);
+      // A directory pick carries the folder on the File itself; keep it so
+      // the Local page can file the song under its folder like on Android.
+      const relative = String(file.webkitRelativePath || '');
+      const folder = relative.includes('/') ? relative.slice(0, relative.lastIndexOf('/')) : null;
       tracks.push({
         id,
         title: guessed.title || file.name,
@@ -99,6 +103,7 @@ export const localFiles = {
         source: 'local',
         size: file.size,
         localUri: id,
+        folder,
         thumbnail: null,
         artUri: null,
       });

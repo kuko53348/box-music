@@ -5,7 +5,7 @@ import { Container, Row, Column, Text, Icon, Input, Button, FilePicker, goTo, us
 import { tokens } from '../database/themes.js';
 import { t } from '../core/i18n.js';
 import { countText, formatDuration, artistLabel } from '../core/format.js';
-import { library } from '../data/library.js';
+import { library, folderFromUri } from '../data/library.js';
 import { downloads } from '../data/downloads.js';
 import { localFiles } from '../data/local.js';
 import { player } from '../data/player.js';
@@ -17,6 +17,7 @@ import {
   emptyState,
   iconButton,
   linkRow,
+  pill,
   toast,
 } from '../ui/components.js';
 import { trackMenu } from '../ui/trackMenu.js';
@@ -144,7 +145,7 @@ export const LibraryScreen = () => {
             }),
           ],
         }),
-        linkRow('smartphone', t('libOnPhone'), () => goTo('/biblioteca/celular'), String(locals.length)),
+        linkRow('smartphone', t('libLocalTitle'), () => goTo('/biblioteca/celular'), String(locals.length)),
         linkRow('history', t('histTitle'), () => goTo('/biblioteca/historial')),
         linkRow('mic', t('collArtists'), () => goTo('/biblioteca/artistas'), String(artists.length)),
         linkRow('album', t('collAlbums'), () => goTo('/biblioteca/albumes'), String(albums.length)),
@@ -384,29 +385,175 @@ export const DownloadsScreen = () => {
 export const PhoneScreen = () => {
   const statusHost = Column({ width: '100%', gap: 8 });
   const listHost = Column({ width: '100%', gap: 4 });
+  const chipsHost = Row({ width: '100%', gap: 8, paddingLeft: 16, paddingRight: 16, wrap: 'wrap' });
 
-  const paint = () => {
-    const locals = library.get().locals;
-    listHost.update({
-      children: locals.length
-        ? locals.map((track, index) =>
-            trackTile(track, {
-              onPress: () => playList(locals, index),
-              onMenu: () =>
-                trackMenu(track, {
-                  onRemove: () => {
-                    localFiles.remove(track.localUri || track.id);
-                    library.removeLocal(track.id);
-                    paint();
-                  },
-                  removeLabel: t('trackDeleteDownload'),
-                }),
-              subtitle: [artistLabel(track.artist), formatDuration(track.duration)].filter(Boolean).join(' · '),
-            }),
-          )
-        : [emptyState('smartphone', t('libPhoneEmptyTitle'), t('libPhoneEmptyText'))],
+  // The Local page files only what is on this device (state.locals) — never
+  // a download or a streamed song — by folder, artist, album or genre.
+  // `selected` drills into one group; searching always flattens to matches.
+  let view = 'all';
+  let query = '';
+  let selected = null;
+
+  const VIEWS = () => [
+    { id: 'all', label: t('libLocalViewAll'), icon: 'music_note' },
+    { id: 'folder', label: t('libLocalFolders'), icon: 'folder_open' },
+    { id: 'artist', label: t('collArtists'), icon: 'mic' },
+    { id: 'album', label: t('collAlbums'), icon: 'album' },
+    { id: 'genre', label: t('collGenres'), icon: 'sell' },
+  ];
+  const UNKNOWN = {
+    folder: 'libLocalNoFolder',
+    artist: 'libLocalNoArtist',
+    album: 'libLocalNoAlbum',
+    genre: 'libLocalNoGenre',
+  };
+  const GROUP_ICON = { folder: 'folder_open', artist: 'mic', album: 'album', genre: 'sell' };
+
+  const folderLeaf = (track) => {
+    const folder = library.localFolder(track);
+    return folder ? folder.split('/').filter(Boolean).pop() || null : null;
+  };
+  const subtitleOf = (track) =>
+    [artistLabel(library.localArtist(track)), folderLeaf(track), formatDuration(track.duration)].filter(Boolean).join(' · ');
+
+  const localRows = (tracks) =>
+    tracks.map((track, index) =>
+      trackTile(track, {
+        onPress: () => playList(tracks, index),
+        onMenu: () =>
+          trackMenu(track, {
+            onRemove: () => {
+              localFiles.remove(track.localUri || track.id);
+              library.removeLocal(track.id);
+              paint();
+            },
+            removeLabel: t('trackDeleteDownload'),
+          }),
+        subtitle: subtitleOf(track),
+      }),
+    );
+
+  const groupRow = (group) => {
+    const isFolder = view === 'folder';
+    const leaf = isFolder && group.name ? group.name.split('/').filter(Boolean).pop() : group.name;
+    return Row({
+      width: '100%',
+      gap: 12,
+      paddingTop: 8,
+      paddingBottom: 8,
+      paddingLeft: 16,
+      paddingRight: 16,
+      alignItems: 'center',
+      cursor: 'pointer',
+      onPress: () => {
+        selected = { kind: view, name: group.name };
+        paint();
+      },
+      children: [
+        Container({
+          width: 52,
+          height: 52,
+          borderRadius: view === 'artist' ? 999 : 12,
+          overflow: 'hidden',
+          children: [coverArt(group.tracks[0] || null, 52, view === 'artist' ? 999 : 12)],
+        }),
+        Column({
+          flex: 1,
+          gap: 4,
+          children: [
+            Text({ text: leaf || t(UNKNOWN[view]), size: 16, weight: '500', color: tokens.text, lineClamp: 1 }),
+            isFolder && group.name && group.name !== leaf
+              ? Text({ text: group.name, size: 12, color: tokens.textFaint, lineClamp: 1 })
+              : null,
+            Text({ text: countText(group.tracks.length), size: 12, color: tokens.textDim }),
+          ].filter(Boolean),
+        }),
+        Icon({ name: 'chevron_right', size: 20, color: tokens.textFaint }),
+      ],
     });
   };
+
+  function paint() {
+    const locals = library.get().locals;
+    chipsHost.update({
+      children: VIEWS().map((item) =>
+        pill(item.label, view === item.id && !query, () => {
+          view = item.id;
+          selected = null;
+          paint();
+        }, item.icon),
+      ),
+    });
+
+    const text = query.trim().toLowerCase();
+    if (text) {
+      const found = locals.filter((track) =>
+        [track.title, library.localArtist(track), library.localFolder(track), track.album, library.genreOf(track)]
+          .join(' ')
+          .toLowerCase()
+          .includes(text),
+      );
+      listHost.update({
+        children: found.length
+          ? [Text({ text: countText(found.length), size: 12, color: tokens.textFaint, paddingLeft: 16 }), ...localRows(found)]
+          : [emptyState('search_off', t('filtNoResultsTitle'), t('filtNoResultsText'))],
+      });
+      return;
+    }
+
+    if (selected) {
+      const group = library.localGroups(selected.kind).find((item) => item.name === selected.name);
+      const tracks = group ? group.tracks : [];
+      const label = selected.name || t(UNKNOWN[selected.kind]);
+      listHost.update({
+        children: [
+          Row({
+            width: '100%',
+            gap: 12,
+            paddingTop: 12,
+            paddingBottom: 4,
+            paddingLeft: 16,
+            paddingRight: 16,
+            alignItems: 'center',
+            cursor: 'pointer',
+            onPress: () => {
+              selected = null;
+              paint();
+            },
+            children: [
+              Icon({ name: 'arrow_back', size: 22, color: tokens.text }),
+              Column({
+                flex: 1,
+                gap: 4,
+                children: [
+                  Text({ text: label, size: 18, weight: '700', color: tokens.text, lineClamp: 1 }),
+                  Text({ text: countText(tracks.length), size: 12, color: tokens.textDim }),
+                ],
+              }),
+            ],
+          }),
+          ...(tracks.length ? localRows(tracks) : [emptyState(GROUP_ICON[selected.kind] || 'music_note', t('collEmptyTitle'), t('libPhoneEmptyText'))]),
+        ],
+      });
+      return;
+    }
+
+    if (view === 'all') {
+      listHost.update({
+        children: locals.length
+          ? localRows(locals)
+          : [emptyState('smartphone', t('libPhoneEmptyTitle'), t('libPhoneEmptyText'))],
+      });
+      return;
+    }
+
+    const groups = library.localGroups(view);
+    listHost.update({
+      children: groups.length
+        ? groups.map((group) => groupRow(group))
+        : [emptyState('smartphone', t('libPhoneEmptyTitle'), t('libPhoneEmptyText'))],
+    });
+  }
 
   const importFiles = async(files) => {
     if (!files?.length) return;
@@ -469,11 +616,31 @@ export const PhoneScreen = () => {
         .map((entry) => ({
           id: `device:${entry.uri}`,
           title: entry.title || entry.name || 'Audio',
-          artist: '',
+          artist: entry.artist || '',
+          album: entry.album || null,
+          genre: entry.genre || null,
+          duration: entry.duration ?? null,
+          size: entry.size ?? null,
+          folder: entry.folder || folderFromUri(entry.uri),
           localUri: entry.uri,
         }));
       if (files.length) await importFiles(files);
       if (uriTracks.length) importUriTracks(uriTracks);
+    },
+  });
+
+  const searchField = Input({
+    placeholder: t('filtHintLibrary'),
+    iconLeft: 'search',
+    iconColor: tokens.textDim,
+    iconSize: 20,
+    clearable: true,
+    fullWidth: true,
+    variant: 'filled',
+    borderRadius: 12,
+    onChange: (value) => {
+      query = value;
+      paint();
     },
   });
 
@@ -485,9 +652,11 @@ export const PhoneScreen = () => {
     paddingBottom: 24,
     gap: 8,
     children: [
-      collectionHeader(t('libOnPhone'), t('libPhoneSummary', { local: library.get().locals.length, downloaded: library.get().downloads.length }), null),
+      collectionHeader(t('libLocalTitle'), countText(library.get().locals.length), null),
       Container({ width: '100%', paddingLeft: 16, paddingRight: 16, children: [Row({ width: '100%', gap: 12, children: [filesPicker, folderPicker] })] }),
       statusHost,
+      Container({ width: '100%', paddingLeft: 16, paddingRight: 16, children: [searchField] }),
+      chipsHost,
       listHost,
     ],
   });
