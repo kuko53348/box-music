@@ -172,3 +172,5 @@ findings back.
 | 2026-12-13T17:04:50.829Z | dr-music-fletbox | ✓ | — | — |
 | 2026-12-13T17:20:06.079Z | dr-music-fletbox | ✓ | — | — |
 | 2026-12-14T23:05:35.434Z | box-music | ✓ | — | — |
+| 2026-12-15T15:08:58.445Z | box-music | ✗ | types, ui | TYPE_ERROR, OFF_SCALE_SPACING |
+| 2026-12-15T15:09:14.409Z | box-music | ✓ | — | — |
